@@ -11,6 +11,7 @@
 #define PRG32_BASIC_TYPES_H
 
 #include <stdint.h>
+#include <stdbool.h>
 #include "qnum.h"
 
 //

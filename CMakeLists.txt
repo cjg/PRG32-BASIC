@@ -69,6 +69,7 @@ if ("${BUILD_TYPE}" STREQUAL "cartridge")
 
     add_executable(prg32-basic
             ${PROJECT_BINARY_DIR}/portable_stubs.S
+            src/compiler_builtins.c
             ${SOURCE_FILES}
     )
 

@@ -17,7 +17,6 @@ typedef struct {
 typedef builtin_result_t (*builtin_function_handler_t)(runtime_val_t *out_val, runtime_val_t *args);
 
 typedef struct {
-    const char *name;
     uint8_t num_args;
     builtin_function_handler_t execute;
 } builtin_spec_t;

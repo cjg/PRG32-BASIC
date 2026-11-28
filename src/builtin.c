@@ -56,7 +56,7 @@ static builtin_result_t execute_rnd(runtime_val_t *out_val, runtime_val_t *args)
     out_val->data.real_val = float_to_qnum((double) r / RAND_MAX);
 #else
 #define MAX_RANDOM (UINT32_MAX / 2 - 1)
-    int32_t r = prg32_random(0, MAX_RANDOM);
+    int32_t r = prg32_random_number(0, MAX_RANDOM);
     out_val->data.real_val = qnum_div(int_to_qnum(r), int_to_qnum(MAX_RANDOM));
 #undef MAX_RANDOM
 #endif
@@ -80,18 +80,27 @@ static builtin_result_t execute_sqrt(runtime_val_t *out_val, runtime_val_t *args
     return BUILTIN_OK();
 }
 
-static const builtin_spec_t builtin_functions[] = {
-    {.name = "INT", .num_args = 1, .execute = execute_int},
-    {.name = "RND", .num_args = 0, .execute = execute_rnd},
-    {.name = "SQR", .num_args = 1, .execute = execute_sqrt},
-    {.name = "TICKS", .num_args = 0, .execute = execute_ticks},
-};
-
 bool builtin_lookup_function(builtin_spec_t *spec, const char *name, uint16_t len) {
-    for (unsigned i = 0; i < sizeof(builtin_functions) / sizeof(builtin_functions[0]); i++) {
-        if (strlen(builtin_functions[i].name) == len && strncasecmp(name, builtin_functions[i].name, len) == 0) {
-            spec->num_args = builtin_functions[i].num_args;
-            spec->execute = builtin_functions[i].execute;
+    if (len == 3) {
+        if (strncasecmp(name, "INT", len) == 0) {
+            spec->num_args = 1;
+            spec->execute = execute_int;
+            return true;
+        }
+        if (strncasecmp(name, "RND", len) == 0) {
+            spec->num_args = 0;
+            spec->execute = execute_rnd;
+            return true;
+        }
+        if (strncasecmp(name, "SQR", len) == 0) {
+            spec->num_args = 1;
+            spec->execute = execute_sqrt;
+            return true;
+        }
+    } else if (len == 5) {
+        if (strncasecmp(name, "TICKS", len) == 0) {
+            spec->num_args = 0;
+            spec->execute = execute_ticks;
             return true;
         }
     }

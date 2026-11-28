@@ -5,6 +5,7 @@
 #ifndef PRG32_BASIC_ERROR_H
 #define PRG32_BASIC_ERROR_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef struct {
