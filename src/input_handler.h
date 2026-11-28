@@ -34,7 +34,7 @@ typedef struct {
     expr_node_t *prompt_expr;
     bool prompt_evaluated;
     bool prompt_printed;
-    string_val_t *prompt_string;
+    string_val_t prompt_string;
 } input_handler_t;
 
 void input_handler_init(input_handler_t *handler);

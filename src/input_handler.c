@@ -73,8 +73,8 @@ error_t input_handler_update(input_handler_t *handler, bool *out_handling_input)
             return ERROR_AT_LINE(handler->line_number, "INPUT PROMPT NOT A STRING");
         }
         handler->prompt_evaluated = true;
-        handler->prompt_string = &prompt_val.data.str_val;
-        strpool_push_root(handler->prompt_string);
+        handler->prompt_string = prompt_val.data.str_val;
+        strpool_push_root(&handler->prompt_string);
         return SUCCESS();
     }
 
@@ -91,7 +91,7 @@ error_t input_handler_update(input_handler_t *handler, bool *out_handling_input)
 
     DEBUG("k = 0x%x", k);
 
-    if (k == 0xa) {
+    if (k == 0xa || k == 0xd) {
         // completed the input
         const char *s = strpool_alloc(handler->buffer, handler->length);
         if (s == NULL) {
@@ -140,9 +140,8 @@ bool input_handler_draw(input_handler_t *handler) {
         // this is not nice, but I don't want to make a copy just for adding the string terminator
         char last_char = 0;
         DEBUG("Prompt length: %u", handler->prompt_string->len);
-        uint16_t len = handler->prompt_string->len;
-        for (uint16_t i = 0; i < len; i++) {
-            last_char = handler->prompt_string->ptr[i];
+        for (uint16_t i = 0; i < handler->prompt_string.len; i++) {
+            last_char = handler->prompt_string.ptr[i];
             console_print_char(last_char);
         }
         strpool_pop_roots(1);
