@@ -1,11 +1,12 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <fcntl.h>
+#include <string.h>
+#include <errno.h>
 
 #include "basic_rt.h"
 #include "logging.h"
 
-#include "qnum.h"
-#include "fp.h"
 
 int main(int argc, char **argv) {
     if (argc != 2) {
@@ -29,6 +30,13 @@ int main(int argc, char **argv) {
     fclose(f);
     basic_script[file_size] = '\0';
     basic_init();
+
+    int orig_flags = fcntl(0, F_GETFL, 0);
+    if (orig_flags == -1 || fcntl(0, F_SETFL, orig_flags | O_NONBLOCK) == -1) {
+        fprintf(stderr, "Error setting O_NONBLOCK for <stdin>: %s\n", strerror(errno));
+        return 1;
+    }
+
     DEBUG("Begin execution");
     for (;;) {
         basic_update();

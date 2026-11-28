@@ -8,6 +8,7 @@
 
 #include "basic_rt.h"
 #include "types.h"
+#include "error.h"
 
 #include <stdlib.h>
 
@@ -29,11 +30,6 @@ void symbol_table_init(symbol_table_t *table);
 //
 // @brief Resolves or creates a variable symbol mapping.
 //
-// @param symbol_table The symbol table
-// @param name The name of the variable
-// @param line The length of the name of the variable (must be <= BASIC_MAX_VAR_NAME_LEN)
-// @returns a number > 0 or 0 for error
-//
-uint8_t symbol_table_get_or_create(symbol_table_t *symbol_table, const char *name, size_t len);
+error_t symbol_table_get_or_create(uint8_t *out_slot, symbol_table_t *symbol_table, const char *name, size_t len);
 
 #endif //PRG32_BASIC_SYMBOL_TABLE_H

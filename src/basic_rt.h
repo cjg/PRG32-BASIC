@@ -16,6 +16,7 @@
 #define BASIC_MAX_VAR_NAME_LEN 64           // max length for variable names
 #define BASIC_MAX_STEPS        2000         // max AST node steps per frame before yielding
 #define BASIC_MAX_CALL_ARGS    8            // max number of arguments for function calls
+#define BASIC_MAX_INPUT_LEN    256          // max length for INPUT
 
 extern char basic_script[BASIC_SCRIPT_SIZE];
 
@@ -51,6 +52,7 @@ typedef enum {
   NODE_ASSIGN = 0,
   NODE_PRINT,
   NODE_WHILE,
+  NODE_INPUT,
   NODE_CALL
 } node_type_t;
 

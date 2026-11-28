@@ -6,6 +6,8 @@
 
 #include <string.h>
 
+#include "logging.h"
+
 void symbol_table_init(symbol_table_t *table) {
   table->symbol_count = 0;
   for (uint8_t i = 0; i < table->symbol_count; i++) {
@@ -15,16 +17,16 @@ void symbol_table_init(symbol_table_t *table) {
   }
 }
 
-uint8_t symbol_table_get_or_create(symbol_table_t *symbol_table, const char *name, size_t len) {
+error_t symbol_table_get_or_create(uint8_t *out_slot, symbol_table_t *symbol_table, const char *name, size_t len) {
   if (len > BASIC_MAX_VAR_NAME_LEN) {
-    // TODO: handle error better
-    return 0;
+    return ERROR_AT_LINE(0, "NAME TOO LONG");
   }
 
   for (uint8_t i = 0; i < symbol_table->symbol_count; i++) {
     if (strncasecmp(symbol_table->symbols[i].name, name, len) == 0 && symbol_table->symbols[i].name[len] == '\0') {
       // found variable already registered
-      return symbol_table->symbols[i].slot;
+      *out_slot = symbol_table->symbols[i].slot;
+      return SUCCESS();
     }
   }
 
@@ -43,8 +45,9 @@ uint8_t symbol_table_get_or_create(symbol_table_t *symbol_table, const char *nam
       symbol_table->symbols[slot].val.type = VAL_INT;
       symbol_table->symbols[slot].val.data.int_val = 0;
     }
-    return slot;
+    *out_slot = slot;
+    return SUCCESS();
   }
 
-  return 0;
+  return ERROR_AT_LINE(0, "TOO MANY VARIABLES");
 }

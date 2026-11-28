@@ -4,6 +4,8 @@
 
 #include "basic_rt.h"
 
+#include "input_handler.h"
+
 #include <ctype.h>
 #if defined(PRG32_BASIC_DEBUG)
 #else
@@ -51,6 +53,9 @@ static const char *error_msg = NULL;
 
 static const runtime_result_t RUNTIME_OK = (runtime_result_t){false, 0};
 
+// INPUT handler
+static input_handler_t input_handler;
+
 //
 // @brief Stackless AST advance logic using parent pointers.
 //
@@ -62,6 +67,7 @@ static ast_node_t *advance_pc(ast_node_t *cur) {
 
     // if current node has a direct sequential next statement, return it
     if (cur->next) {
+        DEBUG("Advancing PC to line %d type %d", cur->next->line_number, cur->next->type);
         return cur->next;
     }
 
@@ -79,6 +85,7 @@ static ast_node_t *advance_pc(ast_node_t *cur) {
 
 void basic_init() {
     interactive = true;
+    input_handler_init(&input_handler);
 #ifdef PRG32_BASIC_DEBUG
     arena_reset();
     symbol_table_init(&symbol_table);
@@ -284,7 +291,18 @@ static void switch_to_interactive() {
 }
 
 static void script_update() {
-    DEBUG("script_update() -- has_error? %d pc: %p", has_error, pc);
+    // DEBUG("script_update() -- has_error? %d pc: %p", has_error, pc);
+    bool handling_input = false;
+    error_t err = input_handler_update(&input_handler, &handling_input);
+    if (err.is_error) {
+        has_error = true;
+        error_line = err.line_number;
+        error_msg = err.message;
+    } else if (handling_input) {
+        in_draw_phase = true;
+        return;
+    }
+
     static bool completed_communicated = false;
 
     if (has_error) {
@@ -304,8 +322,9 @@ static void script_update() {
         steps++;
         switch (pc->type) {
             case NODE_PRINT:
+            case NODE_INPUT:
                 in_draw_phase = true;
-                DEBUG("Graphic statement, yielding to draw()");
+                // DEBUG("Graphic statement, yielding to draw()");
                 return;
             case NODE_ASSIGN: {
                 runtime_val_t val;
@@ -375,6 +394,9 @@ static void script_update() {
 static char print_buffer[120] = {0};
 
 static void script_draw() {
+    if (input_handler_draw(&input_handler)) {
+        return;
+    }
     static bool error_printed = false;
     if (has_error) {
         console_print_string("\n!! RUNTIME ERROR AT LINE ");
@@ -421,6 +443,13 @@ static void script_draw() {
                 console_print_nl();
             }
             break;
+            case NODE_INPUT:
+                input_handler_begin(&input_handler,  pc->data.input_stmt.prompt, pc->data.input_stmt.var_slot,
+                    pc->line_number, symbol_table.symbols);
+                in_draw_phase = false;
+                // I don't know ... advancing the PC while still executing the instruction ...
+                pc = advance_pc(pc);
+                return;
             default:
                 // switch to logic phase
                 in_draw_phase = false;

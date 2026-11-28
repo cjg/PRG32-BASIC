@@ -78,6 +78,10 @@ struct ast_node {
       expr_node_t *expr;
     } print_stmt;
     struct {
+      expr_node_t *prompt;
+      uint8_t var_slot;
+    } input_stmt;
+    struct {
       expr_node_t *cond;
       ast_node_t *body;
     } while_stmt;

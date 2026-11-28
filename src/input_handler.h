@@ -1,0 +1,48 @@
+//
+// Created by Giuseppe Coviello on 11/28/26.
+//
+// executing the INPUT statement is quite tricky:
+// - it starts from the draw() by printing the prompt, setting the value of input_var_slot,
+//   and setting executing_input as true
+// - in update() tries to read a character
+//   + if no character was read return
+//   + if return is read, copies the value of input_buffer to input_var_slot sets executing_input to false,
+//     and advances the pc
+//   + if the input_buffer_len has reached BASIC_MAX_INPUT_LEN it sets the error adn sets executing_input to false
+//   + finally add the character to input_buffer and sets next_input_char
+// - in draw() print next_input_char if it is set
+
+#ifndef PRG32_BASIC_INPUT_HANDLER_H
+#define PRG32_BASIC_INPUT_HANDLER_H
+
+#include <stdint.h>
+
+#include "error.h"
+#include "parser.h"
+#include "symbol_table.h"
+
+typedef struct {
+    bool started;
+    bool finished;
+    uint16_t length;
+    char *buffer;
+    char next_char;
+    uint8_t var_slot;
+    uint16_t line_number;
+    symbol_entry_t *symbols;
+
+    expr_node_t *prompt_expr;
+    bool prompt_evaluated;
+    bool prompt_printed;
+    string_val_t *prompt_string;
+} input_handler_t;
+
+void input_handler_init(input_handler_t *handler);
+
+void input_handler_begin(input_handler_t *handler, expr_node_t *prompt_expr, uint8_t var_slot, uint16_t line_number,
+    symbol_entry_t *symbols);
+
+error_t input_handler_update(input_handler_t *handle, bool *out_handling_input);
+bool input_handler_draw(input_handler_t *handler);
+
+#endif //PRG32_BASIC_INPUT_HANDLER_H

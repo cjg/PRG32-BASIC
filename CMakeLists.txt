@@ -20,6 +20,7 @@ set(SOURCE_FILES
         src/console.c
         src/builtin.c
         src/fp.c
+        src/input_handler.c
         src/qnum.h)
 
 add_custom_command(

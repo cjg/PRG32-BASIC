@@ -27,6 +27,7 @@ static token_type_t get_keyword_type(const char *str, size_t len)
     if (len == 3) {
         if (strncasecmp(str, "END", 3) == 0) return TOKEN_KW_END;
     } else if (len == 5) {
+        if (strncasecmp(str, "INPUT", 5) == 0) return TOKEN_KW_INPUT;
         if (strncasecmp(str, "PRINT", 5) == 0) return TOKEN_KW_PRINT;
         if (strncasecmp(str, "WHILE", 5) == 0) return TOKEN_KW_WHILE;
     }

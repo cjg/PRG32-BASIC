@@ -162,9 +162,11 @@ static expr_node_t *parse_prefix(parser_ctx_t *parser) {
         }
         expr_node_t *node = alloc_expr_node(parser, EXPR_VARIABLE, tok.line);
         if (!node) return NULL;
-        node->data.var_slot = symbol_table_get_or_create(parser->symbol_table,
-                                                         tok.start,
-                                                         tok.length);
+        error_t err = symbol_table_get_or_create(&node->data.var_slot, parser->symbol_table, tok.start, tok.length);
+        if (err.is_error) {
+            // FIXME: return proper error
+            return NULL;
+        }
         parser_advance(parser);
         return node;
     }
@@ -292,14 +294,20 @@ static void parse_statement(parser_result_t *result, parser_ctx_t *parser, ast_n
         if (parser->current.type == TOKEN_ASSIGN) {
             parser_advance(parser);
             result->node->type = NODE_ASSIGN;
-            result->node->data.assign.var_slot = symbol_table_get_or_create(parser->symbol_table,
-                                                                            id_token.start,
-                                                                            id_token.length);
+            error_t err = symbol_table_get_or_create(&result->node->data.assign.var_slot, parser->symbol_table,
+                id_token.start, id_token.length);
+            if (err.is_error) {
+                result->has_error = true;
+                result->error.line = parser->current.line;
+                result->error.message = err.message;
+                return;
+            }
             result->node->data.assign.expr = parse_expression(parser);
             if (result->node->data.assign.expr == NULL) {
                 result->has_error = true;
                 result->error.line = parser->current.line;
                 result->error.message = "EXPECTED EXPRESSION";
+                return;
             }
             return;
         }
@@ -383,6 +391,46 @@ static void parse_statement(parser_result_t *result, parser_ctx_t *parser, ast_n
             result->error.line = line;
             result->error.message = "EXPECTED 'END WHILE'";
         }
+        return;
+    }
+
+    // INPUT prompt<expr> comma identifier
+    if (parser->current.type == TOKEN_KW_INPUT) {
+        parser_advance(parser);
+
+        expr_node_t *prompt = parse_expression(parser);
+        if (!prompt) {
+            result->has_error = true;
+            result->error.line = parser->current.line;
+            result->error.message = "EXPECTED INPUT PROMPT";
+            return;
+        }
+        if (!parser_match(parser, TOKEN_COMMA)) {
+            result->has_error = true;
+            result->error.line = parser->current.line;
+            result->error.message = "EXPECTED COMMA";
+            return;
+        }
+        if (parser->current.type != TOKEN_IDENTIFIER) {
+            result->has_error = true;
+            result->error.line = parser->current.line;
+            result->error.message = "EXPECTED IDENTIFIER";
+            return;
+        }
+        uint8_t var_slot;
+        error_t err = symbol_table_get_or_create(&var_slot, parser->symbol_table, parser->current.start,
+            parser->current.length);
+        if (err.is_error) {
+            result->has_error = true;
+            result->error.line = parser->current.line;
+            result->error.message = err.message;
+            return;
+        }
+        result->node->type = NODE_INPUT;
+        result->node->data.input_stmt.var_slot = var_slot;
+        result->node->data.input_stmt.prompt = prompt;
+        parser_advance(parser);
+        DEBUG("Parsed INPUT statement");
         return;
     }
 

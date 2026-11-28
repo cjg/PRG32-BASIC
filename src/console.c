@@ -12,7 +12,7 @@
 #include <prg32.h>
 #endif
 
-static void console_putc(char c) {
+static inline void console_putc(char c) {
 #ifdef PRG32_BASIC_DEBUG
     printf("%c", c);
     fflush(stdout);
@@ -116,4 +116,8 @@ void console_print_fp(qnum_t v) {
 
 void console_print_nl() {
     console_putc('\n');
+}
+
+void console_print_char(char c) {
+    console_putc(c);
 }
