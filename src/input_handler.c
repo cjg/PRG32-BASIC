@@ -115,6 +115,39 @@ error_t input_handler_update(input_handler_t *handler, bool *out_handling_input)
         return ERROR_AT_LINE(handler->line_number, "OUT OF MEMORY");
     }
 
+    if (k == '!') {
+        k = '1';
+    }
+    if (k == '!') {
+        k = '1';
+    }
+    if (k == '@') {
+        k = '2';
+    }
+    if (k == '#') {
+        k = '3';
+    }
+    if (k == '$') {
+        k = '4';
+    }
+    if (k == '%') {
+        k = '5';
+    }
+    if (k == '^') {
+        k = '6';
+    }
+    if (k == '&') {
+        k = '7';
+    }
+    if (k == '*') {
+        k = '8';
+    }
+    if (k == '(') {
+        k = '9';
+    }
+    if (k == ')') {
+        k = '0';
+    }
     handler->next_char = k;
     handler->buffer[handler->length] = handler->next_char;
     handler->length++;
@@ -139,7 +172,7 @@ bool input_handler_draw(input_handler_t *handler) {
         }
         // this is not nice, but I don't want to make a copy just for adding the string terminator
         char last_char = 0;
-        DEBUG("Prompt length: %u", handler->prompt_string->len);
+        DEBUG("Prompt length: %u", handler->prompt_string.len);
         for (uint16_t i = 0; i < handler->prompt_string.len; i++) {
             last_char = handler->prompt_string.ptr[i];
             console_print_char(last_char);

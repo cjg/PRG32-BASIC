@@ -4,9 +4,13 @@
 
 #include "builtin.h"
 
+#include <ctype.h>
+
 #include "console.h"
 
 #include <string.h>
+
+#include "fp.h"
 
 #ifdef PRG32_BASIC_DEBUG
 #include <stdlib.h>
@@ -26,8 +30,6 @@ static builtin_result_t execute_int(runtime_val_t *out_val, runtime_val_t *args)
         out_val->data.int_val = args[0].data.int_val;
     } else if (args[0].type == VAL_REAL) {
         out_val->data.int_val = qnum_to_int(args[0].data.real_val);
-    } else if (args[0].type == VAL_STR) {
-        out_val->data.int_val = atoi(args[0].data.str_val.ptr);
     } else {
         return BUILTIN_ERR("INVALID ARGUMENT TYPE FOR INT");
     }
@@ -80,6 +82,43 @@ static builtin_result_t execute_sqrt(runtime_val_t *out_val, runtime_val_t *args
     return BUILTIN_OK();
 }
 
+static builtin_result_t execute_val(runtime_val_t * out_val, runtime_val_t * args) {
+    out_val->type = VAL_INT;
+    if (args[0].type == VAL_INT || args[0].type == VAL_REAL) {
+        *out_val = args[0];
+    } else if (args[0].type == VAL_STR) {
+        // first we skip leading spaces if any
+        const char *s = args[0].data.str_val.ptr;
+        uint16_t len = args[0].data.str_val.len;
+        while (len > 0 && (*s == ' ' || *s == '\t')) {
+            s++;
+            len--;
+        }
+        if (len == 0) {
+            // empty string returning 0
+            out_val->type = VAL_INT;
+            out_val->data.int_val = 0;
+            return BUILTIN_OK();
+        }
+        // let's look for a .
+        bool is_decimal = false;
+        for (uint16_t i = 0; i < len; i++) {
+            is_decimal |= s[i] == '.';
+        }
+        if (is_decimal) {
+            out_val->type = VAL_REAL;
+            out_val->data.real_val = fp_parse_qnum(s);
+        } else {
+            out_val->type = VAL_INT;
+            out_val->data.int_val = atoi(s);
+        }
+        return BUILTIN_OK();
+    } else {
+        return BUILTIN_ERR("INVALID ARGUMENT TYPE FOR VAL");
+    }
+    return BUILTIN_OK();
+}
+
 bool builtin_lookup_function(builtin_spec_t *spec, const char *name, uint16_t len) {
     if (len == 3) {
         if (strncasecmp(name, "INT", len) == 0) {
@@ -95,6 +134,11 @@ bool builtin_lookup_function(builtin_spec_t *spec, const char *name, uint16_t le
         if (strncasecmp(name, "SQR", len) == 0) {
             spec->num_args = 1;
             spec->execute = execute_sqrt;
+            return true;
+        }
+        if (strncasecmp(name, "VAL", len) == 0) {
+            spec->num_args = 1;
+            spec->execute = execute_val;
             return true;
         }
     } else if (len == 5) {
