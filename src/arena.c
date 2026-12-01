@@ -34,3 +34,7 @@ void *arena_alloc(const size_t size)
 
   return ptr;
 }
+
+void arena_info(uint32_t *used) {
+  *used = arena_offset;
+}

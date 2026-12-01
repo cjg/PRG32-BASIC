@@ -9,8 +9,8 @@
 #define PRG32_BASIC_BASIC_RT_H
 
 #define BASIC_SCRIPT_SIZE      (16 * 1024)  // 16 KB script size
-#define BASIC_ARENA_SIZE       (16 * 1024)  // 16 KB static AST arena
-#define BASIC_STR_BANK_SIZE    1024         // 1 KB per bank
+#define BASIC_ARENA_SIZE       (64 * 1024)  // 16 KB static AST arena
+#define BASIC_STR_BANK_SIZE    (4 * 1024)   // 1 KB per bank
 #define BASIC_MAX_ROOTS        8            // temporary expression root stack size
 #define BASIC_MAX_VARS         64           // max variable symbol slots
 #define BASIC_MAX_VAR_NAME_LEN 64           // max length for variable names

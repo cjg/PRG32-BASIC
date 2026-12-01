@@ -12,6 +12,7 @@
 #define PRG32_BASIC_ARENA_H
 
 #include <stdlib.h>
+#include <stdint.h>
 
 //
 // @brief Initializes or resets the arena allocation offset to zero.
@@ -31,5 +32,7 @@ void arena_reset(void);
 // @return Pointer to the allocated memory chunk, or NULL if out of memory.
 //
 void *arena_alloc(size_t size);
+
+void arena_info(uint32_t *used);
 
 #endif //PRG32_BASIC_ARENA_H

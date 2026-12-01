@@ -155,6 +155,13 @@ static void interactive_update() {
                     start_prompt = true;
                 }
             }
+            if (key == '\b') {
+                if (command_len > 0) {
+                    command_len--;
+                    command_line[command_len] = '\0';
+                    command_key = (char) key;
+                }
+            }
             if (key == 0xd) {
                 // we need this to make sure the last character is echo-ed
                 command_key = '\n';
@@ -459,8 +466,38 @@ static void script_draw() {
     }
 }
 
+void lousy_uint32_to_s(char *s, uint32_t val) {
+    if (val == 0) {
+        s[0] = '0';
+        s[1] = 0;
+        return;
+    }
+
+    char buffer[10] = {0};
+    uint16_t len = 0;
+
+    while (val > 0) {
+        buffer[len++] = '0' + (val % 10);
+        val /= 10;
+    }
+
+    while (len > 0) {
+        *s = buffer[len - 1];
+        s++;
+        *s = 0;
+        len--;
+    }
+
+}
+
 void basic_update() {
 #ifndef PRG32_BASIC_DEBUG
+    uint32_t used = 0;
+    arena_info(&used);
+    used = BASIC_ARENA_SIZE - used;
+    char log[41] = "MEM FREE ";
+    lousy_uint32_to_s(log + 9, used);
+    prg32_band_log(log);
     if (interactive) {
         interactive_update();
     } else {
