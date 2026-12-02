@@ -35,6 +35,9 @@ typedef struct {
     bool prompt_evaluated;
     bool prompt_printed;
     string_val_t prompt_string;
+
+    bool cursor_blink;
+    uint32_t cursor_blink_time;
 } input_handler_t;
 
 void input_handler_init(input_handler_t *handler);

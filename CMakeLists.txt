@@ -99,6 +99,7 @@ elseif ("${BUILD_TYPE}" STREQUAL "host")
     add_executable(prg32-basic
             ${SOURCE_FILES}
             src/main.c
+            src/prg32_api.c
     )
 
     target_compile_definitions(prg32-basic

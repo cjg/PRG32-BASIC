@@ -11,18 +11,8 @@
 #include "logging.h"
 #include "expression.h"
 
-#ifdef PRG32_BASIC_DEBUG
-#include <stdio.h>
-uint16_t prg32_ps2kbd_read_key() {
-    int c = getchar();
-    if (c == EOF) {
-        return 0;
-    }
-    return (uint16_t) c;
-}
-#else
 #include <prg32.h>
-#endif
+
 
 static char input_buffer[BASIC_MAX_INPUT_LEN] = {0};
 
@@ -47,6 +37,9 @@ void input_handler_begin(input_handler_t *handler, expr_node_t *prompt_expr, uin
     handler->prompt_expr = prompt_expr;
     handler->prompt_evaluated = false;
     handler->prompt_printed = false;
+
+    handler->cursor_blink = false;
+    handler->cursor_blink_time = 0;
 }
 
 error_t input_handler_update(input_handler_t *handler, bool *out_handling_input) {
@@ -115,39 +108,6 @@ error_t input_handler_update(input_handler_t *handler, bool *out_handling_input)
         return ERROR_AT_LINE(handler->line_number, "OUT OF MEMORY");
     }
 
-    if (k == '!') {
-        k = '1';
-    }
-    if (k == '!') {
-        k = '1';
-    }
-    if (k == '@') {
-        k = '2';
-    }
-    if (k == '#') {
-        k = '3';
-    }
-    if (k == '$') {
-        k = '4';
-    }
-    if (k == '%') {
-        k = '5';
-    }
-    if (k == '^') {
-        k = '6';
-    }
-    if (k == '&') {
-        k = '7';
-    }
-    if (k == '*') {
-        k = '8';
-    }
-    if (k == '(') {
-        k = '9';
-    }
-    if (k == ')') {
-        k = '0';
-    }
     handler->next_char = k;
     handler->buffer[handler->length] = handler->next_char;
     handler->length++;
@@ -185,9 +145,33 @@ bool input_handler_draw(input_handler_t *handler) {
         return true;
     }
 
+    uint32_t now = prg32_ticks_ms();
+    uint32_t delay = now - handler->cursor_blink_time;
+    bool blink = delay > 200;
+    if (blink && handler->cursor_blink) {
+        console_print_char('\b');
+        handler->cursor_blink = !handler->cursor_blink;
+        handler->cursor_blink_time = now;
+        blink = false;
+    }
+
     if (handler->next_char != 0) {
+        if (handler->cursor_blink) {
+            console_print_char('\b');
+            handler->cursor_blink = false;
+            handler->cursor_blink_time = now;
+        }
         console_print_char(handler->next_char);
         handler->next_char = 0;
     }
+
+    if (blink) {
+        if (!handler->cursor_blink) {
+            console_print_char('_');
+        }
+        handler->cursor_blink = !handler->cursor_blink;
+        handler->cursor_blink_time = now;
+    }
+
     return true;
 }

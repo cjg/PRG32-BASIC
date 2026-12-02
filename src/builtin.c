@@ -12,12 +12,7 @@
 
 #include "fp.h"
 
-#ifdef PRG32_BASIC_DEBUG
-#include <stdlib.h>
-#include <time.h>
-#else
 #include <prg32.h>
-#endif
 
 #define BUILTIN_OK() (builtin_result_t) { .has_error = false, .error = NULL }
 #define BUILTIN_ERR(msg) ((builtin_result_t) { .has_error = false, .error = (msg) })
@@ -39,13 +34,7 @@ static builtin_result_t execute_int(runtime_val_t *out_val, runtime_val_t *args)
 static builtin_result_t execute_ticks(runtime_val_t *out_val, runtime_val_t *args) {
     // FIXME: VAL_INT is too small
     out_val->type = VAL_INT;
-#ifdef PRG32_BASIC_DEBUG
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    out_val->data.int_val = (int32_t) ((uint64_t) ts.tv_sec * 1000ULL + (uint64_t) ts.tv_nsec / 1000000ULL);
-#else
     out_val->data.int_val = prg32_ticks_ms();
-#endif
     return BUILTIN_OK();
 }
 
