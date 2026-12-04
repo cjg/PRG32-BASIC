@@ -42,13 +42,10 @@ void interpreter_init(interpreter_t *interpreter) {
 }
 
 error_t interpreter_begin(interpreter_t *interpreter, const char *script, uint32_t script_length) {
-    // parse script
-    parser_result_t parser_result;
-    parser_parse(&parser_result, script, script_length, &interpreter->symbol_table);
-    if (parser_result.has_error) {
-        return ERROR_AT_LINE(parser_result.error.line, parser_result.error.message);
+    error_t err = parser_parse(&interpreter->program, script, script_length, &interpreter->symbol_table);
+    if (err.is_error) {
+        return err;
     }
-    interpreter->program = parser_result.node;
     interpreter->program_counter = interpreter->program;
     input_handler_init(&interpreter->input_handler);
 
