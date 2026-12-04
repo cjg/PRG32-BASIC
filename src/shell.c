@@ -164,7 +164,13 @@ void shell_update(shell_t *shell) {
     } else if (cmd_len == 0) {
         shell->err = ERROR_AT_LINE(0, "NO COMMAND");
     } else {
-        shell->err = ERROR_AT_LINE(0, "INVALID COMMAND");
+        shell->err = interpreter_begin(&shell->interpreter, cmd, cmd_len);
+        if (shell->err.is_error) {
+            shell->error_tag = "INVALID COMMAND";
+            return;
+        }
+        run_interpreter(shell);
+        return;
     }
 }
 
