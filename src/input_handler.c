@@ -41,6 +41,7 @@ void input_handler_begin(input_handler_t *handler, expr_node_t *prompt_expr, uin
 
     handler->cursor_blink = false;
     handler->cursor_blink_time = 0;
+    memset(handler->buffer, 0, BASIC_MAX_INPUT_LEN);
 }
 
 error_t input_handler_update(input_handler_t *handler, bool *out_handling_input) {
