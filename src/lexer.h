@@ -24,6 +24,9 @@ typedef enum {
   /* Keywords */
   TOKEN_KW_PRINT,
   TOKEN_KW_WHILE,
+  TOKEN_KW_IF,
+  TOKEN_KW_THEN,
+  TOKEN_KW_ELSE,
   TOKEN_KW_END,
   TOKEN_KW_INPUT,
   TOKEN_KW_CLS,

@@ -51,6 +51,7 @@ typedef enum {
   NODE_CLS,
   NODE_PRINT,
   NODE_WHILE,
+  NODE_IF,
   NODE_INPUT,
   NODE_EVAL
 } node_type_t;

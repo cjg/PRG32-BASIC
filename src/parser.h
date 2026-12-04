@@ -88,6 +88,11 @@ struct ast_node {
       ast_node_t *body;
     } while_stmt;
     struct {
+      expr_node_t *cond;
+      ast_node_t *then_body;
+      ast_node_t *else_body;
+    } if_stmt;
+    struct {
       expr_node_t *expr;
     } eval;
   } data;

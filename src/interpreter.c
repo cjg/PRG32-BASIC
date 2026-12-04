@@ -31,7 +31,10 @@ static ast_node_t *advance_pc(ast_node_t *cur) {
     ast_node_t *p = cur->parent;
     DEBUG("Parent of %p (%u) is %p", cur, cur->line_number, p);
     while (p) {
-        // TODO: handle loops and branches
+        if (p->type == NODE_IF && p->next) {
+            DEBUG("Advancing PC from IF parent to line %d type %d", p->next->line_number, p->next->type);
+            return p->next;
+        }
         p = p->parent;
     }
 
@@ -109,6 +112,28 @@ error_t interpreter_update(interpreter_t *interpreter, bool *completed) {
                         interpreter->program_counter = interpreter->program_counter->data.while_stmt.body;
                         continue;
                     }
+                }
+                break;
+            }
+            case NODE_IF: {
+                runtime_val_t cond;
+                error_t err = eval_expression(interpreter->program_counter->data.if_stmt.cond, &cond,
+                    interpreter->symbol_table.symbols);
+                if (err.is_error) {
+                    return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
+                }
+                if (cond.type != VAL_INT) {
+                    return ERROR_AT_LINE(interpreter->program_counter->line_number,
+                        "IF CONDITION MUST BE AN INTEGER");
+                }
+                if (cond.data.int_val != 0) {
+                    if (interpreter->program_counter->data.if_stmt.then_body) {
+                        interpreter->program_counter = interpreter->program_counter->data.if_stmt.then_body;
+                        continue;
+                    }
+                } else if (interpreter->program_counter->data.if_stmt.else_body) {
+                    interpreter->program_counter = interpreter->program_counter->data.if_stmt.else_body;
+                    continue;
                 }
                 break;
             }

@@ -292,6 +292,108 @@ static error_t parse_call(parser_ctx_t *parser, expr_node_t **call, token_t iden
     return SUCCESS();
 }
 
+static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node_t *parent);
+
+static error_t parse_if_block(parser_ctx_t *parser, ast_node_t *if_node, ast_node_t **out_body, bool stop_on_else) {
+    ast_node_t head_dummy = {0};
+    ast_node_t *curr = &head_dummy;
+
+    for (;;) {
+        while (parser->current.type == TOKEN_NEWLINE) {
+            parser_advance(parser);
+        }
+        if (parser->current.type == TOKEN_KW_END || parser->current.type == TOKEN_EOF) {
+            break;
+        }
+        if (stop_on_else && parser->current.type == TOKEN_KW_ELSE) {
+            break;
+        }
+        ast_node_t *next = NULL;
+        error_t err = parse_statement(&next, parser, if_node);
+        if (err.is_error) {
+            return err;
+        }
+        if (next == NULL) {
+            break;
+        }
+        curr->next = next;
+        curr = curr->next;
+    }
+
+    *out_body = head_dummy.next;
+    return SUCCESS();
+}
+
+static error_t parse_if_statement(ast_node_t *node, parser_ctx_t *parser) {
+    node->type = NODE_IF;
+    node->data.if_stmt.then_body = NULL;
+    node->data.if_stmt.else_body = NULL;
+
+    parser_advance(parser); // consume IF
+    error_t err = parse_expression(parser, &node->data.if_stmt.cond);
+    if (err.is_error) {
+        return err;
+    }
+
+    if (!parser_match(parser, TOKEN_KW_THEN)) {
+        return ERROR_AT_LINE(parser->current.line, "EXPECTED 'THEN'");
+    }
+
+    // Single-line IF: IF cond THEN stmt [ELSE stmt]
+    if (parser->current.type != TOKEN_NEWLINE && parser->current.type != TOKEN_EOF) {
+        err = parse_statement(&node->data.if_stmt.then_body, parser, node);
+        if (err.is_error) {
+            return err;
+        }
+        if (parser_match(parser, TOKEN_KW_ELSE)) {
+            if (parser->current.type == TOKEN_NEWLINE || parser->current.type == TOKEN_EOF) {
+                return ERROR_AT_LINE(parser->current.line, "EXPECTED STATEMENT AFTER 'ELSE'");
+            }
+            err = parse_statement(&node->data.if_stmt.else_body, parser, node);
+            if (err.is_error) {
+                return err;
+            }
+        }
+        return SUCCESS();
+    }
+
+    // Multi-line IF block
+    err = parse_if_block(parser, node, &node->data.if_stmt.then_body, true);
+    if (err.is_error) {
+        return err;
+    }
+
+    if (parser_match(parser, TOKEN_KW_ELSE)) {
+        if (parser->current.type == TOKEN_KW_IF) {
+            // Chained ELSE IF ... END IF
+            ast_node_t *else_if = (ast_node_t *) arena_alloc(sizeof(ast_node_t));
+            if (!else_if) {
+                return ERROR_AT_LINE(parser->current.line, "OUT OF MEMORY");
+            }
+            else_if->parent = node;
+            else_if->line_number = parser->current.line;
+            else_if->next = NULL;
+            node->data.if_stmt.else_body = else_if;
+            return parse_if_statement(else_if, parser);
+        }
+
+        if (parser->current.type != TOKEN_NEWLINE && parser->current.type != TOKEN_EOF) {
+            return ERROR_AT_LINE(parser->current.line, "EXPECTED NEWLINE AFTER 'ELSE'");
+        }
+
+        err = parse_if_block(parser, node, &node->data.if_stmt.else_body, false);
+        if (err.is_error) {
+            return err;
+        }
+    }
+
+    if (!parser_match(parser, TOKEN_KW_END) || !parser_match(parser, TOKEN_KW_IF)) {
+        return ERROR_AT_LINE(parser->current.line, "EXPECTED 'END IF'");
+    }
+
+    return SUCCESS();
+}
+
 //
 // @brief Parses an individual statement node.
 //
@@ -400,6 +502,11 @@ static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node
         return SUCCESS();
     }
 
+    /* IF / ELSE Statement */
+    if (parser->current.type == TOKEN_KW_IF) {
+        return parse_if_statement(*node, parser);
+    }
+
     // INPUT prompt<expr> comma identifier
     if (parser->current.type == TOKEN_KW_INPUT) {
         parser_advance(parser);
@@ -481,7 +588,7 @@ error_t parser_parse(ast_node_t **program, const char *src, size_t len, symbol_t
     while (parser.current.type != TOKEN_EOF && !parser.has_error) {
         DEBUG("Parsing statement |%s|\n", parser.current.start);
         ast_node_t *statement;
-        error_t err = parse_statement(&statement, &parser, curr);
+        error_t err = parse_statement(&statement, &parser, NULL);
         if (err.is_error) {
             return err;
         }

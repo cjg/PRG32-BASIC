@@ -25,12 +25,16 @@ static bool is_ident_char(char c)
 static token_type_t get_keyword_type(const char *str, size_t len)
 {
     if (len == 2) {
+        if (strncasecmp(str, "IF", 2) == 0) return TOKEN_KW_IF;
         if (strncasecmp(str, "OR", 2) == 0) return TOKEN_OR;
     } else if (len == 3) {
         if (strncasecmp(str, "AND", 3) == 0) return TOKEN_AND;
         if (strncasecmp(str, "NOT", 3) == 0) return TOKEN_NOT;
         if (strncasecmp(str, "CLS", 3) == 0) return TOKEN_KW_CLS;
         if (strncasecmp(str, "END", 3) == 0) return TOKEN_KW_END;
+    } else if (len == 4) {
+        if (strncasecmp(str, "THEN", 4) == 0) return TOKEN_KW_THEN;
+        if (strncasecmp(str, "ELSE", 4) == 0) return TOKEN_KW_ELSE;
     } else if (len == 5) {
         if (strncasecmp(str, "INPUT", 5) == 0) return TOKEN_KW_INPUT;
         if (strncasecmp(str, "PRINT", 5) == 0) return TOKEN_KW_PRINT;
