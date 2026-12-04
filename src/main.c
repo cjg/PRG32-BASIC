@@ -1,14 +1,27 @@
+#include "basic_rt.h"
+#include "interpreter.h"
+#include "shell.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <fcntl.h>
 #include <string.h>
-#include <errno.h>
 
-#include "basic_rt.h"
-#include "logging.h"
+#include "arena.h"
 
 
 int main(int argc, char **argv) {
+    arena_init();
+
+    if (argc == 1) {
+        shell_t shell;
+        shell_init(&shell, exit);
+        for (;;) {
+            shell_update(&shell);
+            shell_draw(&shell);
+        }
+    }
+
     if (argc != 2) {
         fprintf(stderr,"Usage: %s script", argv[0]);
         exit(1);
@@ -26,20 +39,32 @@ int main(int argc, char **argv) {
         exit(1);
     }
     fseek(f, 0, SEEK_SET);
-    fread(basic_script, 1, file_size, f);
+    char *script = malloc(file_size + 1);
+    memset(script, 0, file_size + 1);
+    fread(script, 1, file_size, f);
     fclose(f);
-    basic_script[file_size] = '\0';
-    basic_init();
-
-    int orig_flags = fcntl(0, F_GETFL, 0);
-    if (orig_flags == -1 || fcntl(0, F_SETFL, orig_flags | O_NONBLOCK) == -1) {
-        fprintf(stderr, "Error setting O_NONBLOCK for <stdin>: %s\n", strerror(errno));
-        return 1;
+    printf("SCRIPT:\n%s\n", script);
+    interpreter_t interpreter;
+    interpreter_init(&interpreter);
+    error_t err = interpreter_begin(&interpreter, script, file_size);
+    if (err.is_error) {
+        fprintf(stderr,"SYNTAX ERROR AT LINE %u: %s\n", err.line_number, err.message);
+        exit(1);
     }
-
-    DEBUG("Begin execution");
     for (;;) {
-        basic_update();
-        basic_draw();
+        bool done = false;
+        error_t err = interpreter_update(&interpreter, &done);
+        if (err.is_error) {
+            fprintf(stderr,"RUNTIME ERROR AT LINE %u: %s\n", err.line_number, err.message);
+            exit(1);
+        }
+        if (done) {
+            exit(0);
+        }
+        err = interpreter_draw(&interpreter);
+        if (err.is_error) {
+            fprintf(stderr,"RUNTIME ERROR AT LINE %u: %s\n", err.line_number, err.message);
+            exit(1);
+        }
     }
 }

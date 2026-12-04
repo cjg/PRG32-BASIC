@@ -12,6 +12,7 @@
 #include "expression.h"
 
 #include <prg32.h>
+#include <string.h>
 
 
 static char input_buffer[BASIC_MAX_INPUT_LEN] = {0};
@@ -86,7 +87,7 @@ error_t input_handler_update(input_handler_t *handler, bool *out_handling_input)
 
     if (k == 0xa || k == 0xd) {
         // completed the input
-        const char *s = strpool_alloc(handler->buffer, handler->length);
+        const char *s = strpool_alloc(handler->buffer, handler->length + 1);
         if (s == NULL) {
             handler->started = false;
             return ERROR_AT_LINE(handler->line_number, "OUT OF MEMORY");
@@ -99,7 +100,7 @@ error_t input_handler_update(input_handler_t *handler, bool *out_handling_input)
         return SUCCESS();
     }
 
-    if (!isprint(k)) {
+    if (!isprint(k) && k != '\b') {
         return SUCCESS();
     }
 
@@ -109,8 +110,14 @@ error_t input_handler_update(input_handler_t *handler, bool *out_handling_input)
     }
 
     handler->next_char = k;
-    handler->buffer[handler->length] = handler->next_char;
-    handler->length++;
+    if (k == '\b') {
+        if (handler->length > 0) {
+            handler->length--;
+        }
+    } else {
+        handler->buffer[handler->length] = handler->next_char;
+        handler->length++;
+    }
     return SUCCESS();
 }
 

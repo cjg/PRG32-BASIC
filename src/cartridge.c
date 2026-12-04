@@ -6,9 +6,9 @@
 
 #include "stdlib.c"
 #include "compiler_builtins.c"
+#include "arena.c"
 #include "fp.c"
 #include "builtin.c"
-#include "arena.c"
 #include "basic_rt.c"
 #include "lexer.c"
 #include "logging.c"
@@ -18,3 +18,5 @@
 #include "console.c"
 #include "expression.c"
 #include "input_handler.c"
+#include "interpreter.c"
+#include "shell.c"

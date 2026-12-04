@@ -20,13 +20,15 @@ static uint16_t str_offset = 0;
 // temporary expression root stack to protect intermediate pointers during GC
 static string_val_t* temp_roots[BASIC_MAX_ROOTS];
 static uint8_t temp_root_top = 0;
-static symbol_table_t* _symbol_table;
+static symbol_entry_t *g_symbols;
+static uint8_t g_symbols_count;
 
-void strpool_init(symbol_table_t *symbol_table) {
+void strpool_init(symbol_entry_t *symbols, uint8_t symbols_count) {
   active_bank = 0;
   str_offset = 0;
   temp_root_top = 0;
-  _symbol_table = symbol_table;
+  g_symbols = symbols;
+  g_symbols_count = symbols_count;
   memset(str_banks, 0, sizeof(str_banks));
 }
 
@@ -70,9 +72,9 @@ void strpool_gc(void) {
   uint16_t target_offset = 0;
 
   // mark and sweep across all 64 variable slots
-  for (int i = 0; i < BASIC_MAX_VARS; i++) {
-    if (_symbol_table->symbols[i].active && _symbol_table->symbols[i].val.type == VAL_STR) {
-      relocate_string(&_symbol_table->symbols[i].val.data.str_val, target_bank, &target_offset);
+  for (int i = 0; i < g_symbols_count; i++) {
+    if (g_symbols[i].active && g_symbols[i].val.type == VAL_STR) {
+      relocate_string(&g_symbols[i].val.data.str_val, target_bank, &target_offset);
     }
   }
 

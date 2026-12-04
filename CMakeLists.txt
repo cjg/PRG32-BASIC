@@ -7,6 +7,12 @@ if (NOT DEFINED BUILD_TYPE)
     message(SEND_ERROR "'BUILD_TYPE' not defined")
 endif ()
 
+if (NOT DEFINED ENV{PRG32_HOME})
+    message(SEND_ERROR "PRG32_HOME not set")
+endif ()
+
+set(PRG32_HOME "$ENV{PRG32_HOME}")
+
 set(SOURCE_FILES
         src/arena.c
         src/basic_rt.c
@@ -21,13 +27,23 @@ set(SOURCE_FILES
         src/builtin.c
         src/fp.c
         src/input_handler.c
-        src/qnum.h)
+        src/shell.c
+        src/interpreter.c
+        src/qnum.h
+        src/easy_memory.h)
 
 add_custom_command(
         OUTPUT ${PROJECT_SOURCE_DIR}/src/qnum.h
         COMMAND rm -rf "${PROJECT_BINARY_DIR}/Qnum"
         COMMAND git clone https://github.com/Aviato-Dynamics/Qnum.git "${PROJECT_BINARY_DIR}/Qnum"
         COMMAND cp "${PROJECT_BINARY_DIR}/Qnum/qnum.h" "${PROJECT_SOURCE_DIR}/src"
+)
+
+add_custom_command(
+        OUTPUT ${PROJECT_SOURCE_DIR}/src/easy_memory.h
+        COMMAND rm -rf "${PROJECT_BINARY_DIR}/easy_memory"
+        COMMAND git clone https://github.com/EasyMem/easy_memory.git "${PROJECT_BINARY_DIR}/easy_memory"
+        COMMAND cp "${PROJECT_BINARY_DIR}/easy_memory/easy_memory.h" "${PROJECT_SOURCE_DIR}/src"
 )
 
 if ("${BUILD_TYPE}" STREQUAL "cartridge")
@@ -55,12 +71,6 @@ if ("${BUILD_TYPE}" STREQUAL "cartridge")
 
     set(PYTHON_EXE "$ENV{IDF_PYTHON_ENV_PATH}/bin/$ENV{ESP_PYTHON}")
 
-    if (NOT DEFINED ENV{PRG32_HOME})
-        message(SEND_ERROR "PRG32_HOME not set")
-    endif ()
-
-    set(PRG32_HOME "$ENV{PRG32_HOME}")
-
     add_custom_command(
             OUTPUT ${PROJECT_BINARY_DIR}/portable_stubs.S
             DEPENDS hacks/generate-stubs-and-linker.py
@@ -77,8 +87,6 @@ if ("${BUILD_TYPE}" STREQUAL "cartridge")
             PRIVATE
             NDEBUG
     )
-
-    target_include_directories(prg32-basic PRIVATE src ${PRG32_HOME}/components/prg32/include ${PRG32_HOME}/components/prg32_audio/include)
 
     add_custom_command(
             OUTPUT ${PROJECT_BINARY_DIR}/basic.prg32
@@ -109,3 +117,5 @@ elseif ("${BUILD_TYPE}" STREQUAL "host")
 else ()
     message(SEND_ERROR "Invalid BUILD_TYPE '${BUILD_TYPE}' expected either 'cartridge' or 'host'")
 endif ()
+
+target_include_directories(prg32-basic PRIVATE src ${PRG32_HOME}/components/prg32/include ${PRG32_HOME}/components/prg32_audio/include)

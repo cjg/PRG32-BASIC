@@ -14,6 +14,8 @@
 #include <stdlib.h>
 #include <stdint.h>
 
+void arena_init();
+
 //
 // @brief Initializes or resets the arena allocation offset to zero.
 //
@@ -32,6 +34,9 @@ void arena_reset(void);
 // @return Pointer to the allocated memory chunk, or NULL if out of memory.
 //
 void *arena_alloc(size_t size);
+void *arena_alloc_temp(size_t size);
+
+void arena_free(void *ptr);
 
 void arena_info(uint32_t *used);
 

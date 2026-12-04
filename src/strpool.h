@@ -22,7 +22,7 @@
 //
 // @param symbol_table Table of registered variables
 //
-void strpool_init(symbol_table_t *symbol_table);
+void strpool_init(symbol_entry_t *symbols, uint8_t symbols_count);
 
 //
 // @brief Allocates space for a dynamic string in the active string bank.

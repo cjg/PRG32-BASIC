@@ -4,8 +4,6 @@
 
 #include "builtin.h"
 
-#include <ctype.h>
-
 #include "console.h"
 
 #include <string.h>
@@ -13,6 +11,8 @@
 #include "fp.h"
 
 #include <prg32.h>
+#include <stdlib.h>
+#include <time.h>
 
 #define BUILTIN_OK() (builtin_result_t) { .has_error = false, .error = NULL }
 #define BUILTIN_ERR(msg) ((builtin_result_t) { .has_error = false, .error = (msg) })

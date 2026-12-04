@@ -4,37 +4,61 @@
 
 #include "arena.h"
 
+
+#define RESTORE_DEBUG 0
+
+#ifdef DEBUG
+#undef DEBUG
+#endif
+
+#define EASY_MEMORY_IMPLEMENTATION
+
+// Bare metal / no libc heap
+#define EM_NO_MALLOC
+#define EM_FORCE_GENERIC
+
+// Prefer fail-fast contract checks (optional)
+#define EM_SAFETY_POLICY EM_POLICY_CONTRACT
+
+#include "easy_memory.h"
+
+#include <string.h>
+
 #include "basic_rt.h"
 
 // static `BASIC_ARENA_SIZE` AST allocation arena residing strictly in .bss
 static uint8_t ast_arena[BASIC_ARENA_SIZE];
+static EM *em = NULL;
 
-// current bump allocation offset from the start of ast_arena
-static size_t arena_offset = 0;
+void arena_init() {
+  memset(ast_arena, 0, BASIC_ARENA_SIZE);
+  em = em_create_static_aligned(ast_arena, BASIC_ARENA_SIZE, 4);
+}
 
 void arena_reset(void) {
-  // since the interpreter parse the scripts upon loading, resetting the offset pointer frees all
-  arena_offset = 0;
+  em_reset(em);
 }
 
-void *arena_alloc(const size_t size)
-{
-  // enforce 4-byte alignment padding on the requested byte size
-  // since RISC-V can trigger hardware exceptions on unaligned 32-bit integer accesses
-  const size_t aligned_size = (size + 3) & ~3;
+void *arena_alloc(const size_t size) {
+  return em_alloc(em, size);
+}
 
-  if (arena_offset + aligned_size > BASIC_ARENA_SIZE) {
-    // out of arena memory: the parser/loader will catch this and abort
-    return NULL;
+void *arena_alloc_temp(const size_t size) {
+  return em_alloc_scratch(em, size);
+}
+
+void arena_free(void *ptr) {
+  em_free(ptr);
+}
+
+void arena_info(uint32_t *available) {
+  size_t occupied = 0;
+  Block *block = em_get_first_block(em);
+  while (block != NULL) {
+    occupied += get_size(block);
+    occupied += sizeof(Block);
+    block = next_block(em, block);
   }
-
-  // retrieve pointer to current offset position and advance bump pointer
-  void *ptr = &ast_arena[arena_offset];
-  arena_offset += aligned_size;
-
-  return ptr;
-}
-
-void arena_info(uint32_t *used) {
-  *used = arena_offset;
+  size_t capacity = em_get_capacity(em);
+  *available = (uint32_t) (capacity - occupied);
 }
