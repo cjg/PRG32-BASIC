@@ -13,9 +13,48 @@
 #include <string.h>
 
 //
+// Evaluate a logical AND / OR expression with short-circuiting
+//
+static runtime_result_t eval_logical(expr_node_t *expr, runtime_val_t *out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+    runtime_val_t left;
+    CHECK_RUNTIME_ERR(eval_expression(expr->data.binary.left, &left, symbols));
+
+    if (left.type != VAL_INT) {
+        return RUNTIME_ERR(expr, "LOGICAL OPERAND MUST BE AN INTEGER");
+    }
+
+    if (expr->data.binary.op == TOKEN_AND && left.data.int_val == 0) {
+        out_val->type = VAL_INT;
+        out_val->data.int_val = 0;
+        return RUNTIME_OK();
+    }
+
+    if (expr->data.binary.op == TOKEN_OR && left.data.int_val != 0) {
+        out_val->type = VAL_INT;
+        out_val->data.int_val = 1;
+        return RUNTIME_OK();
+    }
+
+    runtime_val_t right;
+    CHECK_RUNTIME_ERR(eval_expression(expr->data.binary.right, &right, symbols));
+
+    if (right.type != VAL_INT) {
+        return RUNTIME_ERR(expr, "LOGICAL OPERAND MUST BE AN INTEGER");
+    }
+
+    out_val->type = VAL_INT;
+    out_val->data.int_val = (right.data.int_val != 0) ? 1 : 0;
+    return RUNTIME_OK();
+}
+
+//
 // Evaluate a binary expression
 //
 static runtime_result_t eval_binary(expr_node_t *expr, runtime_val_t *out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+    if (expr->data.binary.op == TOKEN_AND || expr->data.binary.op == TOKEN_OR) {
+        return eval_logical(expr, out_val, symbols);
+    }
+
     runtime_val_t left, right;
     CHECK_RUNTIME_ERR(eval_expression(expr->data.binary.left, &left, symbols));
 
@@ -164,10 +203,10 @@ runtime_result_t eval_call(expr_node_t * expr, runtime_val_t * out_val, symbol_e
     for (uint8_t i = 0; i < expr->data.call.arg_count; i++) {
         CHECK_RUNTIME_ERR(eval_expression(expr->data.call.args[i], &args[i], symbols));
     }
-    DEBUG("Eval call for function %s", DEBUG_STR(expr->data.call.fn_name, expr->data.call.fn_name_len));
-    builtin_result_t r = spec.execute(out_val, args);
-    if (r.has_error) {
-        return RUNTIME_ERR(expr, r.error);
+    DEBUG("Eval call for function %s", expr->data.call.fn_name);
+    error_t err = spec.execute(out_val, args);
+    if (err.is_error) {
+        return RUNTIME_ERR(expr, err.message);
     }
     return RUNTIME_OK();
 }
@@ -192,6 +231,13 @@ static runtime_result_t eval_unary(expr_node_t * expr, runtime_val_t * out_val, 
             } else {
                 return RUNTIME_ERR(expr, "INVALID VALUE TYPE FOR UNARY OPERATOR");
             }
+            return RUNTIME_OK();
+        case TOKEN_NOT:
+            if (operand.type != VAL_INT) {
+                return RUNTIME_ERR(expr, "LOGICAL OPERAND MUST BE AN INTEGER");
+            }
+            out_val->type = VAL_INT;
+            out_val->data.int_val = (operand.data.int_val == 0) ? 1 : 0;
             return RUNTIME_OK();
         default:
             return RUNTIME_ERR(expr, "UNEXPECTED UNARY OPERATOR");

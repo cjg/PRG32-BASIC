@@ -65,6 +65,13 @@ prg32_fs_error_t prg32_fs_close(int8_t fd) {
     return PRG32_FS_OK;
 }
 
+prg32_fs_error_t prg32_fs_eof(int8_t fd) {
+    if (open_files[fd] == NULL) {
+        return PRG32_FS_ERR_INVALID_FILE;
+    }
+    return feof(open_files[fd]);
+}
+
 void prg32_band_log(const char *message) {
     fprintf(stderr, "\n[%s]\n", message);
 }

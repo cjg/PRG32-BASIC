@@ -40,6 +40,9 @@ typedef enum {
   TOKEN_LTE,           /* <= */
   TOKEN_GTE,           /* >= */
   TOKEN_NEQ,           /* <> or != */
+  TOKEN_AND,           /* AND */
+  TOKEN_OR,            /* OR */
+  TOKEN_NOT,           /* NOT */
   TOKEN_LPAREN,        // (
   TOKEN_RPAREN,        // )
   TOKEN_COMMA,         // ,

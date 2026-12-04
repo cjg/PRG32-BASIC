@@ -6,15 +6,11 @@
 #define PRG32_BASIC_BUILTIN_H
 
 #include "types.h"
+#include "error.h"
 
 #include <stdint.h>
 
-typedef struct {
-    bool has_error;
-    const char *error;
-} builtin_result_t;
-
-typedef builtin_result_t (*builtin_function_handler_t)(runtime_val_t *out_val, runtime_val_t *args);
+typedef error_t (*builtin_function_handler_t)(runtime_val_t *out_val, runtime_val_t *args);
 
 typedef struct {
     uint8_t num_args;

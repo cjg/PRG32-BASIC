@@ -12,6 +12,7 @@
 #include "fp.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 // parser context tracking lexer state and lookahead token
 typedef struct {
@@ -24,6 +25,9 @@ typedef struct {
 
 typedef enum {
     PREC_NONE = 0,
+    PREC_OR,         /* OR */
+    PREC_AND,        /* AND */
+    PREC_NOT,        /* NOT */
     PREC_COMPARISON, /* =, <>, <, >, <=, >= */
     PREC_TERM, /* +, - */
     PREC_FACTOR, /* *, /, % */
@@ -38,6 +42,10 @@ static error_t parse_expression_bp(parser_ctx_t *parser, expr_node_t **node, pre
 
 static precedence_t get_infix_precedence(token_type_t type) {
     switch (type) {
+        case TOKEN_OR:
+            return PREC_OR;
+        case TOKEN_AND:
+            return PREC_AND;
         case TOKEN_ASSIGN:
         case TOKEN_LT:
         case TOKEN_GT:
@@ -109,14 +117,16 @@ static error_t parse_prefix(parser_ctx_t *parser, expr_node_t **node) {
             arena_free(inner);
             return ERROR_AT_LINE(parser->current.line, "EXPECTED )");
         }
+        *node = inner;
         return SUCCESS();
     }
 
-    if (tok.type == TOKEN_MINUS || tok.type == TOKEN_PLUS) {
+    if (tok.type == TOKEN_NOT || tok.type == TOKEN_MINUS || tok.type == TOKEN_PLUS) {
+        precedence_t prec = (tok.type == TOKEN_NOT) ? PREC_NOT : PREC_UNARY;
         DEBUG("parse_prefix() UNARY %d", tok.type);
         parser_advance(parser);
         expr_node_t *operand;
-        error_t err = parse_expression_bp(parser, &operand, PREC_UNARY);
+        error_t err = parse_expression_bp(parser, &operand, prec);
         if (err.is_error) {
             return err;
         }
@@ -154,8 +164,11 @@ static error_t parse_prefix(parser_ctx_t *parser, expr_node_t **node) {
         if (!*node) {
             return ERROR_AT_LINE(parser->current.line, "OUT OF MEMORY");
         }
+        char *ptr = arena_alloc(tok.length + 1);
+        memset(ptr, 0, tok.length + 1);
+        memcpy(ptr, tok.start, tok.length);
         (*node)->data.str_val = (string_val_t){
-            .ptr = tok.start,
+            .ptr = ptr,
             .len = (uint16_t) tok.length,
             .is_literal = true
         };
@@ -241,7 +254,11 @@ static error_t parse_call(parser_ctx_t *parser, expr_node_t **call, token_t iden
         return ERROR_AT_LINE(parser->current.line, "OUT OF MEMORY");
     }
 
-    (*call)->data.call.fn_name = ident.start;
+    char *fn = arena_alloc(ident.length + 1);
+    memset(fn, 0, ident.length + 1);
+    memcpy(fn, ident.start, ident.length);
+
+    (*call)->data.call.fn_name = fn;
     (*call)->data.call.fn_name_len = (uint16_t) ident.length;
     (*call)->data.call.arg_count = 0;
 

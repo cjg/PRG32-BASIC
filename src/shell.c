@@ -16,6 +16,11 @@
 #define PRG32_MAX_FILENAME_LENGTH 12
 
 static void reset(shell_t *shell) {
+    // closing all open files
+    for (int8_t i = 0; i < 8; i++) {
+        prg32_fs_close(i);
+    }
+
     strpool_init(&shell->command, 1);
     arena_reset();
     input_handler_begin(&shell->input_handler, &shell->prompt, 0, 0, &shell->command);

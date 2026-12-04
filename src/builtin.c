@@ -14,31 +14,33 @@
 #include <stdlib.h>
 #include <time.h>
 
+#include "arena.h"
+
 #define BUILTIN_OK() (builtin_result_t) { .has_error = false, .error = NULL }
 #define BUILTIN_ERR(msg) ((builtin_result_t) { .has_error = false, .error = (msg) })
 
 extern int atoi(const char *);
 
-static builtin_result_t execute_int(runtime_val_t *out_val, runtime_val_t *args) {
+static error_t execute_int(runtime_val_t *out_val, runtime_val_t *args) {
     out_val->type = VAL_INT;
     if (args[0].type == VAL_INT) {
         out_val->data.int_val = args[0].data.int_val;
     } else if (args[0].type == VAL_REAL) {
         out_val->data.int_val = qnum_to_int(args[0].data.real_val);
     } else {
-        return BUILTIN_ERR("INVALID ARGUMENT TYPE FOR INT");
+        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR INT");
     }
-    return BUILTIN_OK();
+    return SUCCESS();
 }
 
-static builtin_result_t execute_ticks(runtime_val_t *out_val, runtime_val_t *args) {
+static error_t execute_ticks(runtime_val_t *out_val, runtime_val_t *args) {
     // FIXME: VAL_INT is too small
     out_val->type = VAL_INT;
     out_val->data.int_val = prg32_ticks_ms();
-    return BUILTIN_OK();
+    return SUCCESS();
 }
 
-static builtin_result_t execute_rnd(runtime_val_t *out_val, runtime_val_t *args) {
+static error_t execute_rnd(runtime_val_t *out_val, runtime_val_t *args) {
     out_val->type = VAL_REAL;
 
 #ifdef PRG32_BASIC_DEBUG
@@ -52,10 +54,10 @@ static builtin_result_t execute_rnd(runtime_val_t *out_val, runtime_val_t *args)
 #undef MAX_RANDOM
 #endif
 
-    return BUILTIN_OK();
+    return SUCCESS();
 }
 
-static builtin_result_t execute_sqrt(runtime_val_t *out_val, runtime_val_t *args) {
+static error_t execute_sqrt(runtime_val_t *out_val, runtime_val_t *args) {
     // if the argument is an INT we convert it to REAL
     if (args[0].type == VAL_INT) {
         args[0].type = VAL_REAL;
@@ -63,15 +65,15 @@ static builtin_result_t execute_sqrt(runtime_val_t *out_val, runtime_val_t *args
     }
 
     if (args[0].type != VAL_REAL) {
-        return BUILTIN_ERR("INVALID ARGUMENT TYPE FOR SQRT");
+        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR SQRT");
     }
 
     out_val->type = VAL_REAL;
     out_val->data.real_val = qnum_sqrt(args[0].data.real_val);
-    return BUILTIN_OK();
+    return SUCCESS();
 }
 
-static builtin_result_t execute_val(runtime_val_t * out_val, runtime_val_t * args) {
+static error_t execute_val(runtime_val_t * out_val, runtime_val_t * args) {
     out_val->type = VAL_INT;
     if (args[0].type == VAL_INT || args[0].type == VAL_REAL) {
         *out_val = args[0];
@@ -87,7 +89,7 @@ static builtin_result_t execute_val(runtime_val_t * out_val, runtime_val_t * arg
             // empty string returning 0
             out_val->type = VAL_INT;
             out_val->data.int_val = 0;
-            return BUILTIN_OK();
+            return SUCCESS();
         }
         // let's look for a .
         bool is_decimal = false;
@@ -101,11 +103,121 @@ static builtin_result_t execute_val(runtime_val_t * out_val, runtime_val_t * arg
             out_val->type = VAL_INT;
             out_val->data.int_val = atoi(s);
         }
-        return BUILTIN_OK();
+        return SUCCESS();
     } else {
-        return BUILTIN_ERR("INVALID ARGUMENT TYPE FOR VAL");
+        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR VAL");
     }
-    return BUILTIN_OK();
+    return SUCCESS();
+}
+
+static error_t fs_error(int error_code) {
+    if (error_code == PRG32_FS_OK) {
+        return SUCCESS();
+    }
+    switch (error_code) {
+        case PRG32_FS_ERR_TOO_MANY_OPENFILES:
+            return ERROR_AT_LINE(0, "TOO MANY OPEN FILES");
+        case PRG32_FS_ERR_FILE_NOT_FOUND:
+            return ERROR_AT_LINE(0, "FILE NOT FOUND");
+        case PRG32_FS_ERR_NAME_LENGTH:
+            return ERROR_AT_LINE(0, "NAME TOO LONG");
+        case PRG32_FS_ERR_INVALID_FILE:
+            return ERROR_AT_LINE(0, "INVALID FILE HANDLE");
+        default:
+            return ERROR_AT_LINE(0, "ERROR OPENING FILE");
+    }
+}
+
+static error_t builtin_fopen(runtime_val_t * out_val, runtime_val_t * args) {
+    out_val->type = VAL_INT;
+    if (args[0].type != VAL_STR) {
+        return ERROR_AT_LINE(0, "EXPECTED FILE ARGUMENT");
+    }
+    if (args[1].type != VAL_STR) {
+        return ERROR_AT_LINE(0, "EXPECTED OPEN MODE");
+    }
+    int8_t fd = prg32_fs_open(args[0].data.str_val.ptr, args[1].data.str_val.ptr);
+    if (fd < 0) {
+        return fs_error(fd);
+    }
+    out_val->data.int_val = fd;
+    return SUCCESS();
+}
+
+static error_t builtin_fclose(runtime_val_t * out_val, runtime_val_t * args) {
+    out_val->type = VAL_INT;
+    if (args[0].type != VAL_INT) {
+        return ERROR_AT_LINE(0, "EXPECTED FILE HANDLE");
+    }
+    return fs_error(prg32_fs_close(args[0].data.int_val));
+}
+
+static error_t builtin_eof(runtime_val_t * out_val, runtime_val_t * args) {
+    out_val->type = VAL_INT;
+    if (args[0].type != VAL_INT) {
+        return ERROR_AT_LINE(0, "EXPECTED FILE HANDLE");
+    }
+    prg32_fs_error_t error_code = prg32_fs_eof(args[0].data.int_val);
+    if (error_code < 0) {
+        return fs_error(error_code);
+    }
+    out_val->data.int_val = error_code;
+    return SUCCESS();
+}
+
+static error_t builtin_freadline(runtime_val_t * out_val, runtime_val_t * args) {
+    out_val->type = VAL_STR;
+    if (args[0].type != VAL_INT) {
+        return ERROR_AT_LINE(0, "EXPECTED FILE HANDLE");
+    }
+#define READLINE_BLOCK_SIZE 1024
+
+    char *buffer = arena_alloc_temp(READLINE_BLOCK_SIZE);
+    if (buffer == NULL) {
+        return ERROR_AT_LINE(0, "OUT OF MEMORY");
+    }
+
+    int8_t fd = args[0].data.int_val;
+
+    char c;
+    uint16_t buffer_length = 0;
+    uint16_t buffer_size = READLINE_BLOCK_SIZE;
+    for (;;) {
+        int32_t read = prg32_fs_read(fd, &c, 1);
+        if (read < 0) {
+            arena_free(buffer);
+            return fs_error(read);
+        }
+        if (read == 0 || c == '\n') {
+            break;
+        }
+        buffer[buffer_length] = c;
+        buffer_length++;
+        if (buffer_length == buffer_size) {
+            // realloc
+            uint16_t new_size = buffer_size + READLINE_BLOCK_SIZE;
+            char *new_buffer = arena_alloc_temp(new_size);
+            if (new_buffer == NULL) {
+                arena_free(buffer);
+                return ERROR_AT_LINE(0, "OUT OF MEMORY");
+            }
+            memcpy(new_buffer, buffer, buffer_length);
+            buffer_size = new_size;
+            arena_free(buffer);
+            buffer = new_buffer;
+        }
+        buffer[buffer_length] = '\0';
+    }
+    char *ptr = arena_alloc(buffer_length + 1);
+    if (ptr == NULL) {
+        return ERROR_AT_LINE(0, "OUT OF MEMORY");
+    }
+    memset(ptr, '\0', buffer_length + 1);
+    memcpy(ptr, buffer, buffer_length);
+    arena_free(buffer);
+    out_val->data.str_val.ptr = ptr;
+    out_val->data.str_val.len = buffer_length;
+    return SUCCESS();
 }
 
 bool builtin_lookup_function(builtin_spec_t *spec, const char *name, uint16_t len) {
@@ -130,10 +242,32 @@ bool builtin_lookup_function(builtin_spec_t *spec, const char *name, uint16_t le
             spec->execute = execute_val;
             return true;
         }
+        if (strncasecmp(name, "EOF", len) == 0) {
+            spec->num_args = 1;
+            spec->execute = builtin_eof;
+            return true;
+        }
+    } else if (len == 4) {
+        if (strncasecmp(name, "OPEN", len) == 0) {
+            spec->num_args = 2;
+            spec->execute = builtin_fopen;
+            return true;
+        }
     } else if (len == 5) {
         if (strncasecmp(name, "TICKS", len) == 0) {
             spec->num_args = 0;
             spec->execute = execute_ticks;
+            return true;
+        }
+        if (strncasecmp(name, "CLOSE", len) == 0) {
+            spec->num_args = 1;
+            spec->execute = builtin_fclose;
+            return true;
+        }
+    } else if (len == 8) {
+        if (strncasecmp(name, "READLINE", len) == 0) {
+            spec->num_args = 1;
+            spec->execute = builtin_freadline;
             return true;
         }
     }
