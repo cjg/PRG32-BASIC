@@ -68,3 +68,9 @@ prg32_fs_error_t prg32_fs_close(int8_t fd) {
 void prg32_band_log(const char *message) {
     fprintf(stderr, "\n[%s]\n", message);
 }
+
+void prg32_console_clear() {
+    for (int8_t i = 0; i < 100; i++) {
+        printf("\n");
+    }
+}

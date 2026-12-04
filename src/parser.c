@@ -403,6 +403,12 @@ static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node
         return SUCCESS();
     }
 
+    if (parser->current.type == TOKEN_KW_CLS) {
+        parser_advance(parser);
+        (*node)->type = NODE_CLS;
+        return SUCCESS();
+    }
+
     // function call: identifier followed by left parenthesis
     if (parser->current.type == TOKEN_IDENTIFIER && parser->peek_token.type == TOKEN_LPAREN) {
         token_t fn_ident = parser->current;

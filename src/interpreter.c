@@ -8,6 +8,8 @@
 #include "logging.h"
 #include "expression.h"
 
+#include <prg32.h>
+
 #include <string.h>
 
 //
@@ -77,6 +79,7 @@ error_t interpreter_update(interpreter_t *interpreter, bool *completed) {
         switch (interpreter->program_counter->type) {
             case NODE_PRINT:
             case NODE_INPUT:
+            case NODE_CLS:
                 // handle in draw
                 return SUCCESS();
             case NODE_ASSIGN: {
@@ -177,6 +180,9 @@ error_t interpreter_draw(interpreter_t *interpreter) {
                 // I don't know ... advancing the PC while still executing the instruction ...
                 interpreter->program_counter = advance_pc(interpreter->program_counter);
                 return SUCCESS();
+            case NODE_CLS:
+                prg32_console_clear();
+                break;
             default:
                 // switch to logic phase
                 return SUCCESS();

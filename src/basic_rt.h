@@ -49,6 +49,7 @@ typedef struct {
 //
 typedef enum {
   NODE_ASSIGN = 0,
+  NODE_CLS,
   NODE_PRINT,
   NODE_WHILE,
   NODE_INPUT,
