@@ -8,14 +8,19 @@
 #include "logging.h"
 #include "strpool.h"
 #include "builtin.h"
+#include "mini_ctype.h"
 
 #include <assert.h>
 #include <string.h>
 
+#include "arena.h"
+
+#include <prg32.h>
+
 //
 // Evaluate a logical AND / OR expression with short-circuiting
 //
-static runtime_result_t eval_logical(expr_node_t *expr, runtime_val_t *out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+static error_t eval_logical(expr_node_t *expr, runtime_val_t *out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
     runtime_val_t left;
     CHECK_RUNTIME_ERR(eval_expression(expr->data.binary.left, &left, symbols));
 
@@ -26,13 +31,13 @@ static runtime_result_t eval_logical(expr_node_t *expr, runtime_val_t *out_val, 
     if (expr->data.binary.op == TOKEN_AND && left.data.int_val == 0) {
         out_val->type = VAL_INT;
         out_val->data.int_val = 0;
-        return RUNTIME_OK();
+        return SUCCESS();
     }
 
     if (expr->data.binary.op == TOKEN_OR && left.data.int_val != 0) {
         out_val->type = VAL_INT;
         out_val->data.int_val = 1;
-        return RUNTIME_OK();
+        return SUCCESS();
     }
 
     runtime_val_t right;
@@ -44,13 +49,13 @@ static runtime_result_t eval_logical(expr_node_t *expr, runtime_val_t *out_val, 
 
     out_val->type = VAL_INT;
     out_val->data.int_val = (right.data.int_val != 0) ? 1 : 0;
-    return RUNTIME_OK();
+    return SUCCESS();
 }
 
 //
 // Evaluate a binary expression
 //
-static runtime_result_t eval_binary(expr_node_t *expr, runtime_val_t *out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+static error_t eval_binary(expr_node_t *expr, runtime_val_t *out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
     if (expr->data.binary.op == TOKEN_AND || expr->data.binary.op == TOKEN_OR) {
         return eval_logical(expr, out_val, symbols);
     }
@@ -63,8 +68,8 @@ static runtime_result_t eval_binary(expr_node_t *expr, runtime_val_t *out_val, s
         strpool_push_root(&left.data.str_val);
     }
 
-    runtime_result_t result = eval_expression(expr->data.binary.right, &right, symbols);
-    if (result.has_error) {
+    error_t result = eval_expression(expr->data.binary.right, &right, symbols);
+    if (result.is_error) {
         if (left.type == VAL_STR) {
             // how I wish we had defer()
             strpool_pop_roots(1);
@@ -89,7 +94,7 @@ static runtime_result_t eval_binary(expr_node_t *expr, runtime_val_t *out_val, s
 
         out_val->type = VAL_STR;
         out_val->data.str_val = (string_val_t){.ptr = p, .len = total_len, .is_literal = false};
-        return RUNTIME_OK();
+        return SUCCESS();
     }
 
     if (left.type == VAL_STR) strpool_pop_roots(1);
@@ -147,7 +152,7 @@ static runtime_result_t eval_binary(expr_node_t *expr, runtime_val_t *out_val, s
                 break;
             default: return RUNTIME_ERR(expr, "UNEXPECTED BINARY EXPRESSION");
         }
-        return RUNTIME_OK();
+        return SUCCESS();
     }
 
     // standard integer binary operations
@@ -182,12 +187,33 @@ static runtime_result_t eval_binary(expr_node_t *expr, runtime_val_t *out_val, s
                 break;
             default: return RUNTIME_ERR(expr, "UNEXPECTED BINARY EXPRESSION");
         }
-        return RUNTIME_OK();
+        return SUCCESS();
     }
+
+    if (left.type == VAL_STR && right.type == VAL_STR) {
+        const char *l = left.data.str_val.ptr;
+        uint16_t l_len = left.data.str_val.len;
+        const char *r = right.data.str_val.ptr;
+        uint16_t r_len = right.data.str_val.len;
+        switch (expr->data.binary.op) {
+            case TOKEN_ASSIGN:
+                out_val->type = VAL_INT;
+                out_val->data.int_val = (l_len == r_len && strncmp(l, r, l_len) == 0) ? 1 : 0;
+                break;
+            case TOKEN_NEQ:
+                out_val->type = VAL_INT;
+                out_val->data.int_val = (l_len != r_len || strncmp(l, r, l_len) != 0) ? 1 : 0;
+                break;
+            default:
+                return RUNTIME_ERR(expr, "UNEXPECTED BINARY EXPRESSION");
+        }
+        return SUCCESS();
+    }
+
     return RUNTIME_ERR(expr, "UNEXPECTED EXPRESSION");
 }
 
-runtime_result_t eval_call(expr_node_t * expr, runtime_val_t * out_val, symbol_entry_t * symbols) {
+static error_t eval_call(expr_node_t * expr, runtime_val_t * out_val, symbol_entry_t * symbols) {
     builtin_spec_t spec;
     if (!builtin_lookup_function(&spec, expr->data.call.fn_name, expr->data.call.fn_name_len)) {
         return RUNTIME_ERR(expr, "FUNCTION NOT FOUND");
@@ -208,10 +234,10 @@ runtime_result_t eval_call(expr_node_t * expr, runtime_val_t * out_val, symbol_e
     if (err.is_error) {
         return RUNTIME_ERR(expr, err.message);
     }
-    return RUNTIME_OK();
+    return SUCCESS();
 }
 
-static runtime_result_t eval_unary(expr_node_t * expr, runtime_val_t * out_val, symbol_entry_t * symbols) {
+static error_t eval_unary(expr_node_t * expr, runtime_val_t * out_val, symbol_entry_t * symbols) {
     runtime_val_t operand;
     CHECK_RUNTIME_ERR(eval_expression(expr->data.unary.expr, &operand, symbols));
 
@@ -221,7 +247,7 @@ static runtime_result_t eval_unary(expr_node_t * expr, runtime_val_t * out_val, 
                 return RUNTIME_ERR(expr, "INVALID VALUE TYPE FOR UNARY OPERATOR");
             }
             *out_val = operand;
-            return RUNTIME_OK();
+            return SUCCESS();
         case TOKEN_MINUS:
             out_val->type = operand.type;
             if (operand.type == VAL_INT) {
@@ -231,20 +257,50 @@ static runtime_result_t eval_unary(expr_node_t * expr, runtime_val_t * out_val, 
             } else {
                 return RUNTIME_ERR(expr, "INVALID VALUE TYPE FOR UNARY OPERATOR");
             }
-            return RUNTIME_OK();
+            return SUCCESS();
         case TOKEN_NOT:
             if (operand.type != VAL_INT) {
                 return RUNTIME_ERR(expr, "LOGICAL OPERAND MUST BE AN INTEGER");
             }
             out_val->type = VAL_INT;
             out_val->data.int_val = (operand.data.int_val == 0) ? 1 : 0;
-            return RUNTIME_OK();
+            return SUCCESS();
         default:
             return RUNTIME_ERR(expr, "UNEXPECTED UNARY OPERATOR");
     }
 }
 
-runtime_result_t eval_expression(expr_node_t *expr, runtime_val_t *out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+static error_t eval_inkey(expr_node_t * expr, runtime_val_t * out_val, symbol_entry_t * symbols) {
+    out_val->type = VAL_STR;
+    uint16_t k = prg32_ps2kbd_read_key();
+
+    if (k == 0) {
+        out_val->type = VAL_STR;
+        out_val->data.str_val.ptr = "";
+        out_val->data.str_val.len = 0;
+        out_val->data.str_val.is_literal = true;
+        return SUCCESS();
+    }
+
+    if (isprint(k)) {
+        char ch = (char) k;
+        const char *ptr = strpool_alloc(&ch, 1);
+        if (ptr == NULL) {
+            return RUNTIME_ERR(expr, "OUT OF MEMORY");
+        }
+        out_val->data.str_val.ptr = ptr;
+        out_val->data.str_val.len = 1;
+        out_val->data.str_val.is_literal = false;
+    } else {
+        out_val->data.str_val.ptr = "???";
+        out_val->data.str_val.len = 3;
+        out_val->data.str_val.is_literal = true;
+    }
+
+    return SUCCESS();
+}
+
+error_t eval_expression(expr_node_t *expr, runtime_val_t *out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
     assert(expr != NULL);
 
     DEBUG("Evaluating expression of type: %d", expr->type);
@@ -253,21 +309,21 @@ runtime_result_t eval_expression(expr_node_t *expr, runtime_val_t *out_val, symb
         case EXPR_INT_LITERAL:
             out_val->type = VAL_INT;
             out_val->data.int_val = expr->data.int_val;
-            return RUNTIME_OK();
+            return SUCCESS();
 
         case EXPR_REAL_LITERAL:
             out_val->type = VAL_REAL;
             out_val->data.real_val = expr->data.real_val;
-            return RUNTIME_OK();
+            return SUCCESS();
 
         case EXPR_STR_LITERAL:
             out_val->type = VAL_STR;
             out_val->data.str_val = expr->data.str_val;
-            return RUNTIME_OK();
+            return SUCCESS();
 
         case EXPR_VARIABLE:
             *out_val = symbols[expr->data.var_slot].val;
-            return RUNTIME_OK();
+            return SUCCESS();
 
         case EXPR_UNARY:
             return eval_unary(expr, out_val, symbols);
@@ -278,7 +334,10 @@ runtime_result_t eval_expression(expr_node_t *expr, runtime_val_t *out_val, symb
         case EXPR_CALL:
             return eval_call(expr, out_val, symbols);
 
+        case EXPR_INKEY:
+            return eval_inkey(expr, out_val, symbols);
+
         default:
-            return (runtime_result_t){true, expr->line_number, "UNEXPECTED EXPRESSION"};
+            return (error_t){true, expr->line_number, "UNEXPECTED EXPRESSION"};
     }
 }

@@ -32,14 +32,13 @@ typedef struct {
   const char *error_msg;
 } runtime_result_t;
 
-#define RUNTIME_ERR(node, msg) (runtime_result_t) { .has_error = true, .line_number = (node)->line_number, .error_msg = (msg) }
-#define RUNTIME_OK() (runtime_result_t) { .has_error = false, .error_msg = NULL }
+#define RUNTIME_ERR(node, msg) (error_t) { .is_error = true, .line_number = (node)->line_number, .message = (msg) }
 
 #define CHECK_RUNTIME_ERR(statement) \
   do { \
-    runtime_result_t __result; \
+    error_t __result; \
     __result = statement; \
-    if (__result.has_error) { \
+    if (__result.is_error) { \
       return __result; \
     } \
   } while(0)
@@ -53,7 +52,7 @@ typedef enum {
   NODE_PRINT,
   NODE_WHILE,
   NODE_INPUT,
-  NODE_CALL
+  NODE_EVAL
 } node_type_t;
 
 //

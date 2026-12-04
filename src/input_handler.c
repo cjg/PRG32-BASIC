@@ -56,11 +56,9 @@ error_t input_handler_update(input_handler_t *handler, bool *out_handling_input)
     if (!handler->prompt_evaluated) {
         DEBUG("Evaluating prompt expression");
         runtime_val_t prompt_val;
-        runtime_result_t err = eval_expression(handler->prompt_expr, &prompt_val, handler->symbols);
-        if (err.has_error) {
-            DEBUG("Error evaluating prompt expression: %s", err.error_msg);
-            handler->started = false;
-            return ERROR_AT_LINE(err.line_number, err.error_msg);
+        error_t err = eval_expression(handler->prompt_expr, &prompt_val, handler->symbols);
+        if (err.is_error) {
+            return err;
         }
         if (prompt_val.type != VAL_STR) {
             DEBUG("Prompt not a string");

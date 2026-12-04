@@ -176,6 +176,15 @@ static error_t parse_prefix(parser_ctx_t *parser, expr_node_t **node) {
         return SUCCESS();
     }
 
+    if (tok.type == TOKEN_KW_INKEY) {
+        *node = alloc_expr_node(parser, EXPR_INKEY, tok.line);
+        if (!*node) {
+            return ERROR_AT_LINE(parser->current.line, "OUT OF MEMORY");
+        }
+        parser_advance(parser);
+        return SUCCESS();
+    }
+
     if (tok.type == TOKEN_IDENTIFIER) {
         if (parser->peek_token.type == TOKEN_LPAREN) {
             // function call
@@ -300,7 +309,7 @@ static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node
         return SUCCESS();
     }
 
-    DEBUG("Parsing statement at '%s'", parser->current.start);
+    DEBUG("Parsing statement %d at '%s'", parser->current.type, parser->current.start);
 
     *node = (ast_node_t *) arena_alloc(sizeof(ast_node_t));
     if (!*node) {
@@ -426,6 +435,18 @@ static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node
         return SUCCESS();
     }
 
+    if (parser->current.type == TOKEN_KW_INKEY) {
+        expr_node_t *expr = arena_alloc(sizeof(expr_node_t));
+        if (!expr) {
+            return ERROR_AT_LINE(parser->current.line, "OUT OF MEMORY");
+        }
+        expr->type = EXPR_INKEY;
+        (*node)->type = NODE_EVAL;
+        (*node)->data.eval.expr = expr;
+        parser_advance(parser);
+        return SUCCESS();
+    }
+
     // function call: identifier followed by left parenthesis
     if (parser->current.type == TOKEN_IDENTIFIER && parser->peek_token.type == TOKEN_LPAREN) {
         token_t fn_ident = parser->current;
@@ -436,8 +457,8 @@ static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node
         if (err.is_error) {
             return err;
         }
-        (*node)->type = NODE_CALL;
-        (*node)->data.call.call_expr = call_expr;
+        (*node)->type = NODE_EVAL;
+        (*node)->data.eval.expr = call_expr;
         return SUCCESS();
     }
 

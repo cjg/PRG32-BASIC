@@ -84,21 +84,21 @@ error_t interpreter_update(interpreter_t *interpreter, bool *completed) {
                 return SUCCESS();
             case NODE_ASSIGN: {
                 runtime_val_t val;
-                runtime_result_t result = eval_expression(interpreter->program_counter->data.assign.expr, &val,
+                error_t err = eval_expression(interpreter->program_counter->data.assign.expr, &val,
                     interpreter->symbol_table.symbols);
-                if (result.has_error) {
-                    DEBUG("Error evaluating expression: %s", result.error_msg);
-                    return ERROR_AT_LINE(interpreter->program_counter->line_number, result.error_msg);
+                if (err.is_error) {
+                    DEBUG("Error evaluating expression: %s", err.message);
+                    return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
                 }
                 interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot].val = val;
             }
             break;
             case NODE_WHILE: {
                 runtime_val_t cond;
-                runtime_result_t result = eval_expression(interpreter->program_counter->data.while_stmt.cond, &cond,
+                error_t err = eval_expression(interpreter->program_counter->data.while_stmt.cond, &cond,
                     interpreter->symbol_table.symbols);
-                if (result.has_error) {
-                    return ERROR_AT_LINE(interpreter->program_counter->line_number, result.error_msg);
+                if (err.is_error) {
+                    return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
                 }
                 if (cond.type != VAL_INT) {
                     return ERROR_AT_LINE(interpreter->program_counter->line_number,
@@ -112,13 +112,13 @@ error_t interpreter_update(interpreter_t *interpreter, bool *completed) {
                 }
                 break;
             }
-            case NODE_CALL:
+            case NODE_EVAL:
                 runtime_val_t out_val;
-                runtime_result_t r = eval_expression(interpreter->program_counter->data.call.call_expr, &out_val,
+                error_t err = eval_expression(interpreter->program_counter->data.eval.expr, &out_val,
                     interpreter->symbol_table.symbols);
-                if (r.has_error) {
+                if (err.is_error) {
                     DEBUG("Error evaluating expression: %s", err.message);
-                    return ERROR_AT_LINE(interpreter->program_counter->line_number, r.error_msg);
+                    return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
                 }
                 break;
             default:
@@ -149,9 +149,9 @@ error_t interpreter_draw(interpreter_t *interpreter) {
                 runtime_val_t val;
                 expr_node_t *curr = interpreter->program_counter->data.print_stmt.expr;
                 while (curr) {
-                    runtime_result_t err = eval_expression(curr, &val, interpreter->symbol_table.symbols);
-                    if (err.has_error) {
-                        return ERROR_AT_LINE(interpreter->program_counter->line_number, err.error_msg);
+                    error_t err = eval_expression(curr, &val, interpreter->symbol_table.symbols);
+                    if (err.is_error) {
+                        return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
                     }
                     if (val.type == VAL_INT) {
                         console_print_int(val.data.int_val);

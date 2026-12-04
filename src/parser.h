@@ -36,7 +36,8 @@ typedef struct expr_node {
     EXPR_VARIABLE,
     EXPR_BINARY,
     EXPR_UNARY,
-    EXPR_CALL
+    EXPR_CALL,
+    EXPR_INKEY
 } type;
   uint32_t line_number;
   expr_node_t *next; // single-linked list of expressions, for print and args
@@ -87,8 +88,8 @@ struct ast_node {
       ast_node_t *body;
     } while_stmt;
     struct {
-      expr_node_t *call_expr;
-    } call;
+      expr_node_t *expr;
+    } eval;
   } data;
 };
 

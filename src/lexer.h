@@ -27,6 +27,7 @@ typedef enum {
   TOKEN_KW_END,
   TOKEN_KW_INPUT,
   TOKEN_KW_CLS,
+  TOKEN_KW_INKEY,
 
   /* Operators & Delimiters */
   TOKEN_ASSIGN,        /* = */
