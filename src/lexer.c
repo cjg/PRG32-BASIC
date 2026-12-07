@@ -4,26 +4,20 @@
 
 #include "lexer.h"
 
-#include "mini_ctype.h"
-
 #include <stdbool.h>
 #include <string.h>
 
-#include "types.h"
+#include "mini_ctype.h"
 
 //
 // @brief Helper to check if character is alphanumeric or underscore for identifiers.
 //
-static bool is_ident_char(char c)
-{
-    return isalnum((unsigned char)c) || c == '_' || c == '$';
-}
+static bool is_ident_char(char c) { return isalnum((unsigned char)c) || c == '_' || c == '$'; }
 
 //
 // @brief Matches keyword strings case-insensitively against an identifier token.
 //
-static token_type_t get_keyword_type(const char *str, size_t len)
-{
+static token_type_t get_keyword_type(const char* str, size_t len) {
     if (len == 2) {
         if (strncasecmp(str, "IF", 2) == 0) return TOKEN_KW_IF;
         if (strncasecmp(str, "OR", 2) == 0) return TOKEN_OR;
@@ -45,14 +39,14 @@ static token_type_t get_keyword_type(const char *str, size_t len)
     return TOKEN_IDENTIFIER;
 }
 
-void lexer_init(lexer_t *l, const char *src, size_t len) {
-  l->src = src;
-  l->len = len;
-  l->pos = 0;
-  l->line = 1;
+void lexer_init(lexer_t* l, const char* src, size_t len) {
+    l->src = src;
+    l->len = len;
+    l->pos = 0;
+    l->line = 1;
 }
 
-token_t lexer_next(lexer_t *l) {
+token_t lexer_next(lexer_t* l) {
     while (l->pos < l->len) {
         char c = l->src[l->pos];
 
@@ -66,7 +60,7 @@ token_t lexer_next(lexer_t *l) {
         if (c == '\n') {
             l->pos++;
             l->line++;
-            return (token_t){ .type = TOKEN_NEWLINE, .start = &l->src[l->pos - 1], .length = 1, .line = l->line - 1 };
+            return (token_t){.type = TOKEN_NEWLINE, .start = &l->src[l->pos - 1], .length = 1, .line = l->line - 1};
         }
 
         // skip single-quote comments until end of line
@@ -77,27 +71,23 @@ token_t lexer_next(lexer_t *l) {
             continue;
         }
 
-        const char *start_ptr = &l->src[l->pos];
+        const char* start_ptr = &l->src[l->pos];
         uint32_t current_line = l->line;
 
         // string literals enclosed in double quotes
         if (c == '"') {
-            l->pos++; // skip opening quote
-            const char *content_start = &l->src[l->pos];
+            l->pos++;  // skip opening quote
+            const char* content_start = &l->src[l->pos];
             size_t str_len = 0;
             while (l->pos < l->len && l->src[l->pos] != '"' && l->src[l->pos] != '\n') {
                 l->pos++;
                 str_len++;
             }
             if (l->pos < l->len && l->src[l->pos] == '"') {
-                l->pos++; // skip closing quote
+                l->pos++;  // skip closing quote
             }
             return (token_t){
-                .type = TOKEN_STR_LITERAL,
-                .start = content_start,
-                .length = str_len,
-                .line = current_line
-            };
+                    .type = TOKEN_STR_LITERAL, .start = content_start, .length = str_len, .line = current_line};
         }
 
         // numeric integer or real literals
@@ -118,12 +108,7 @@ token_t lexer_next(lexer_t *l) {
                 }
                 token_type = TOKEN_REAL_LITERAL;
             }
-            return (token_t){
-                .type = token_type,
-                .start = start_ptr,
-                .length = len,
-                .line = current_line
-            };
+            return (token_t){.type = token_type, .start = start_ptr, .length = len, .line = current_line};
         }
 
         // Two-character operators and symbols
@@ -131,22 +116,22 @@ token_t lexer_next(lexer_t *l) {
             l->pos++;
             if (l->pos < l->len && l->src[l->pos] == '>') {
                 l->pos++;
-                return (token_t){ .type = TOKEN_NEQ, .start = start_ptr, .length = 2, .line = current_line };
+                return (token_t){.type = TOKEN_NEQ, .start = start_ptr, .length = 2, .line = current_line};
             }
             if (l->pos < l->len && l->src[l->pos] == '=') {
                 l->pos++;
-                return (token_t){ .type = TOKEN_LTE, .start = start_ptr, .length = 2, .line = current_line };
+                return (token_t){.type = TOKEN_LTE, .start = start_ptr, .length = 2, .line = current_line};
             }
-            return (token_t){ .type = TOKEN_LT, .start = start_ptr, .length = 1, .line = current_line };
+            return (token_t){.type = TOKEN_LT, .start = start_ptr, .length = 1, .line = current_line};
         }
 
         if (c == '>') {
             l->pos++;
             if (l->pos < l->len && l->src[l->pos] == '=') {
                 l->pos++;
-                return (token_t){ .type = TOKEN_GTE, .start = start_ptr, .length = 2, .line = current_line };
+                return (token_t){.type = TOKEN_GTE, .start = start_ptr, .length = 2, .line = current_line};
             }
-            return (token_t){ .type = TOKEN_GT, .start = start_ptr, .length = 1, .line = current_line };
+            return (token_t){.type = TOKEN_GT, .start = start_ptr, .length = 1, .line = current_line};
         }
 
         /* Identifiers and Keywords */
@@ -158,29 +143,34 @@ token_t lexer_next(lexer_t *l) {
             }
 
             token_type_t ttype = get_keyword_type(start_ptr, len);
-            return (token_t){
-                .type = ttype,
-                .start = start_ptr,
-                .length = len,
-                .line = current_line
-            };
+            return (token_t){.type = ttype, .start = start_ptr, .length = len, .line = current_line};
         }
 
         /* Single-character operators & punctuation */
         l->pos++;
         switch (c) {
-            case '=': return (token_t){ .type = TOKEN_ASSIGN, .start = start_ptr, .length = 1, .line = current_line };
-            case '+': return (token_t){.type = TOKEN_PLUS, .start = start_ptr, .length = 1, .line = current_line };
-            case '-': return (token_t){.type = TOKEN_MINUS, .start = start_ptr, .length = 1, .line = current_line };
-            case '*': return (token_t){.type = TOKEN_ASTERISK, .start = start_ptr, .length = 1, .line = current_line };
-            case '/': return (token_t){.type = TOKEN_SLASH, .start = start_ptr, .length = 1, .line = current_line };
-            case '%': return (token_t){.type = TOKEN_MOD, .start = start_ptr, .length = 1, .line = current_line };
-            case '(': return (token_t){.type = TOKEN_LPAREN, .start = start_ptr, .length = 1, .line = current_line };
-            case ')': return (token_t){.type = TOKEN_RPAREN, .start = start_ptr, .length = 1, .line = current_line };
-            case ',': return (token_t){.type = TOKEN_COMMA, .start = start_ptr, .length = 1, .line = current_line };
-            default:  return (token_t){ .type = TOKEN_UNKNOWN, .start = start_ptr, .length = 1, .line = current_line };
+            case '=':
+                return (token_t){.type = TOKEN_ASSIGN, .start = start_ptr, .length = 1, .line = current_line};
+            case '+':
+                return (token_t){.type = TOKEN_PLUS, .start = start_ptr, .length = 1, .line = current_line};
+            case '-':
+                return (token_t){.type = TOKEN_MINUS, .start = start_ptr, .length = 1, .line = current_line};
+            case '*':
+                return (token_t){.type = TOKEN_ASTERISK, .start = start_ptr, .length = 1, .line = current_line};
+            case '/':
+                return (token_t){.type = TOKEN_SLASH, .start = start_ptr, .length = 1, .line = current_line};
+            case '%':
+                return (token_t){.type = TOKEN_MOD, .start = start_ptr, .length = 1, .line = current_line};
+            case '(':
+                return (token_t){.type = TOKEN_LPAREN, .start = start_ptr, .length = 1, .line = current_line};
+            case ')':
+                return (token_t){.type = TOKEN_RPAREN, .start = start_ptr, .length = 1, .line = current_line};
+            case ',':
+                return (token_t){.type = TOKEN_COMMA, .start = start_ptr, .length = 1, .line = current_line};
+            default:
+                return (token_t){.type = TOKEN_UNKNOWN, .start = start_ptr, .length = 1, .line = current_line};
         }
     }
 
-    return (token_t){ .type = TOKEN_EOF, .start = &l->src[l->len], .length = 0, .line = l->line };
+    return (token_t){.type = TOKEN_EOF, .start = &l->src[l->len], .length = 0, .line = l->line};
 }

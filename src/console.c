@@ -4,6 +4,8 @@
 
 #include "console.h"
 
+#include <stdbool.h>
+
 #include "fp.h"
 
 #ifdef PRG32_BASIC_DEBUG
@@ -21,7 +23,7 @@ static inline void console_putc(char c) {
 #endif
 }
 
-void console_print_string(const char *str) {
+void console_print_string(const char* str) {
 #ifdef PRG32_BASIC_DEBUG
     printf("%s", str);
     fflush(stdout);
@@ -70,8 +72,8 @@ void console_print_fp(qnum_t v) {
     if (v.integer < 0) {
         neg = true;
         /* Magnitude of (int_part + frac_part / 2^32) is:
-           (|int_part| - 1) + ((2^32 - frac_part) / 2^32), or |int_part| if frac_part == 0.
-           Handle INT32_MIN safely via uint64_t. */
+           (|int_part| - 1) + ((2^32 - frac_part) / 2^32), or |int_part| if
+           frac_part == 0. Handle INT32_MIN safely via uint64_t. */
         uint64_t abs_hi = (uint64_t)(-(int64_t)v.integer);
         if (v.fraction == 0U) {
             whole = abs_hi;
@@ -107,17 +109,13 @@ void console_print_fp(qnum_t v) {
     }
     console_print_int(whole);
     console_putc('.');
-    while  (dec_frac > 0 && dec_frac < scale10 / 10) {
+    while (dec_frac > 0 && dec_frac < scale10 / 10) {
         dec_frac *= 10;
         console_putc('0');
     }
     console_print_int(dec_frac);
 }
 
-void console_print_nl() {
-    console_putc('\n');
-}
+void console_print_nl() { console_putc('\n'); }
 
-void console_print_char(char c) {
-    console_putc(c);
-}
+void console_print_char(char c) { console_putc(c); }

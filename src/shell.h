@@ -17,15 +17,15 @@ typedef struct {
     symbol_entry_t command;
 
     error_t err;
-    const char *error_tag;
+    const char* error_tag;
 
     interpreter_t interpreter;
     bool running_interpreter;
 } shell_t;
 
-void shell_init(shell_t *shell, void (*exit_funct)(int));
-void shell_update(shell_t *shell);
-void shell_draw(shell_t *shell);
-void shell_reset(shell_t *shell);
+void shell_init(shell_t* shell, void (*exit_funct)(int));
+void shell_update(shell_t* shell);
+void shell_draw(shell_t* shell);
+void shell_reset(shell_t* shell);
 
-#endif //PRG32_BASIC_SHELL_H
+#endif  // PRG32_BASIC_SHELL_H

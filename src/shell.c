@@ -10,12 +10,12 @@
 #include "arena.h"
 #include "console.h"
 #include "interpreter.h"
-#include "strpool.h"
 #include "logging.h"
+#include "strpool.h"
 
 #define PRG32_MAX_FILENAME_LENGTH 12
 
-static void reset(shell_t *shell) {
+static void reset(shell_t* shell) {
     // closing all open files
     for (int8_t i = 0; i < 8; i++) {
         prg32_fs_close(i);
@@ -28,7 +28,7 @@ static void reset(shell_t *shell) {
     shell->err = SUCCESS();
 }
 
-static char * trim(char *s) {
+static char* trim(char* s) {
     while (*s != '\0' && (*s == ' ' || *s == '\t')) {
         s++;
     }
@@ -42,8 +42,8 @@ static char * trim(char *s) {
     return s;
 }
 
-static char * next_token(char *s) {
-    static char *ptr = NULL;
+static char* next_token(char* s) {
+    static char* ptr = NULL;
     if (s != NULL) {
         ptr = s;
         DEBUG("next_token() start: |%s|", ptr);
@@ -56,7 +56,7 @@ static char * next_token(char *s) {
         // no more tokens
         return NULL;
     }
-    char *token = ptr;
+    char* token = ptr;
     while (*ptr != '\0' && *ptr != ' ' && *ptr != '\t') {
         ptr++;
     }
@@ -68,13 +68,13 @@ static char * next_token(char *s) {
     return token;
 }
 
-static error_t read_script(char **script, const char *filename) {
+static error_t read_script(char** script, const char* filename) {
     int8_t fd = prg32_fs_open(filename, "r");
     if (fd < 0) {
         return ERROR_AT_LINE(0, "ERROR OPENING FILE");
     }
 
-    char *buffer = arena_alloc(BASIC_SCRIPT_SIZE);
+    char* buffer = arena_alloc(BASIC_SCRIPT_SIZE);
     if (buffer == NULL) {
         return ERROR_AT_LINE(0, "OUT OF MEMORY");
     }
@@ -100,21 +100,19 @@ static error_t read_script(char **script, const char *filename) {
     return SUCCESS();
 }
 
-static void run_interpreter(shell_t *shell) {
-    shell->running_interpreter = true;
-}
+static void run_interpreter(shell_t* shell) { shell->running_interpreter = true; }
 
-void shell_init(shell_t *shell, void (*exit_funct)(int)) {
+void shell_init(shell_t* shell, void (*exit_funct)(int)) {
     shell->exit_funct = exit_funct;
     input_handler_init(&shell->input_handler);
     shell->prompt.type = VAL_STR;
-    shell->prompt.data.str_val = (string_val_t) {.is_literal = true, .ptr = "> ", .len = 2};
-    shell->command = (symbol_entry_t) {.active = true, .name = "", .slot = 0};
+    shell->prompt.data.str_val = (string_val_t){.is_literal = true, .ptr = "> ", .len = 2};
+    shell->command = (symbol_entry_t){.active = true, .name = "", .slot = 0};
     interpreter_init(&shell->interpreter);
     reset(shell);
 }
 
-void shell_update(shell_t *shell) {
+void shell_update(shell_t* shell) {
     if (shell->running_interpreter) {
         bool done = false;
         shell->err = interpreter_update(&shell->interpreter, &done);
@@ -134,7 +132,7 @@ void shell_update(shell_t *shell) {
         return;
     }
 
-    char *cmd = trim(shell->input_handler.buffer);
+    char* cmd = trim(shell->input_handler.buffer);
     uint16_t cmd_len = strlen(cmd);
     if (cmd_len == 0) {
         reset(shell);
@@ -148,13 +146,13 @@ void shell_update(shell_t *shell) {
         }
     } else if (cmd_len > 4 && strncasecmp(cmd, "RUN ", 4) == 0) {
         next_token(cmd);
-        const char *filename = next_token(NULL);
+        const char* filename = next_token(NULL);
         if (filename == NULL || strlen(filename) == 0) {
             shell->err = ERROR_AT_LINE(0, "FILE NOT PROVIDED");
             return;
         }
         DEBUG("Filename: |%s|", filename);
-        char *script = NULL;
+        char* script = NULL;
         shell->err = read_script(&script, filename);
         if (shell->err.is_error) {
             return;
@@ -179,7 +177,7 @@ void shell_update(shell_t *shell) {
     }
 }
 
-void shell_draw(shell_t *shell) {
+void shell_draw(shell_t* shell) {
     if (shell->running_interpreter) {
         shell->err = interpreter_draw(&shell->interpreter);
         if (shell->err.is_error) {

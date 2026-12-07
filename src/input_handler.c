@@ -4,20 +4,19 @@
 
 #include "input_handler.h"
 
-#include "basic_rt.h"
-#include "mini_ctype.h"
-#include "strpool.h"
-#include "console.h"
-#include "logging.h"
-#include "expression.h"
-
 #include <prg32.h>
 #include <string.h>
 
+#include "basic_rt.h"
+#include "console.h"
+#include "expression.h"
+#include "logging.h"
+#include "mini_ctype.h"
+#include "strpool.h"
 
 static char input_buffer[BASIC_MAX_INPUT_LEN] = {0};
 
-void input_handler_init(input_handler_t *handler) {
+void input_handler_init(input_handler_t* handler) {
     handler->started = false;
     handler->finished = false;
     handler->length = 0;
@@ -25,8 +24,8 @@ void input_handler_init(input_handler_t *handler) {
     handler->buffer = input_buffer;
 }
 
-void input_handler_begin(input_handler_t *handler, expr_node_t *prompt_expr, uint8_t var_slot, uint16_t line_number,
-    symbol_entry_t *symbols) {
+void input_handler_begin(input_handler_t* handler, expr_node_t* prompt_expr, uint8_t var_slot, uint16_t line_number,
+                         symbol_entry_t* symbols) {
     handler->started = true;
     handler->finished = false;
     handler->length = 0;
@@ -44,7 +43,7 @@ void input_handler_begin(input_handler_t *handler, expr_node_t *prompt_expr, uin
     memset(handler->buffer, 0, BASIC_MAX_INPUT_LEN);
 }
 
-error_t input_handler_update(input_handler_t *handler, bool *out_handling_input) {
+error_t input_handler_update(input_handler_t* handler, bool* out_handling_input) {
     if (!handler->started) {
         *out_handling_input = false;
         return SUCCESS();
@@ -86,14 +85,14 @@ error_t input_handler_update(input_handler_t *handler, bool *out_handling_input)
 
     if (k == 0xa || k == 0xd) {
         // completed the input
-        const char *s = strpool_alloc(handler->buffer, handler->length + 1);
+        const char* s = strpool_alloc(handler->buffer, handler->length + 1);
         if (s == NULL) {
             handler->started = false;
             return ERROR_AT_LINE(handler->line_number, "OUT OF MEMORY");
         }
         handler->symbols[handler->var_slot].val.type = VAL_STR;
-        handler->symbols[handler->var_slot].val.data.str_val = (string_val_t){.ptr = s, .len = handler->length,
-            .is_literal = false};
+        handler->symbols[handler->var_slot].val.data.str_val =
+                (string_val_t){.ptr = s, .len = handler->length, .is_literal = false};
         handler->finished = true;
         DEBUG("Input finished");
         return SUCCESS();
@@ -120,8 +119,9 @@ error_t input_handler_update(input_handler_t *handler, bool *out_handling_input)
     return SUCCESS();
 }
 
-bool input_handler_draw(input_handler_t *handler) {
-    //DEBUG("input_handler_draw() started? %d finished? %d", handler->started, handler->finished);
+bool input_handler_draw(input_handler_t* handler) {
+    // DEBUG("input_handler_draw() started? %d finished? %d", handler->started,
+    // handler->finished);
     if (!handler->started) {
         return false;
     }
@@ -136,7 +136,8 @@ bool input_handler_draw(input_handler_t *handler) {
         if (!handler->prompt_evaluated) {
             return true;
         }
-        // this is not nice, but I don't want to make a copy just for adding the string terminator
+        // this is not nice, but I don't want to make a copy just for adding the
+        // string terminator
         char last_char = 0;
         DEBUG("Prompt length: %u", handler->prompt_string.len);
         for (uint16_t i = 0; i < handler->prompt_string.len; i++) {

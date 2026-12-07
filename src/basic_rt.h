@@ -8,53 +8,39 @@
 #ifndef PRG32_BASIC_BASIC_RT_H
 #define PRG32_BASIC_BASIC_RT_H
 
-#define BASIC_SCRIPT_SIZE      (16 * 1024)  // 16 KB script size
-#define BASIC_ARENA_SIZE       (90 * 1024)  // 90 KB static AST arena
-#define BASIC_STR_BANK_SIZE    (4 * 1024)   // 1 KB per bank
-#define BASIC_MAX_ROOTS        8            // temporary expression root stack size
-#define BASIC_MAX_VARS         64           // max variable symbol slots
-#define BASIC_MAX_VAR_NAME_LEN 64           // max length for variable names
-#define BASIC_MAX_STEPS        2000         // max AST node steps per frame before yielding
-#define BASIC_MAX_CALL_ARGS    8            // max number of arguments for function calls
-#define BASIC_MAX_INPUT_LEN    256          // max length for INPUT
-
+#define BASIC_SCRIPT_SIZE (16 * 1024)   // 16 KB script size
+#define BASIC_ARENA_SIZE (90 * 1024)    // 90 KB static AST arena
+#define BASIC_STR_BANK_SIZE (4 * 1024)  // 1 KB per bank
+#define BASIC_MAX_ROOTS 8               // temporary expression root stack size
+#define BASIC_MAX_VARS 64               // max variable symbol slots
+#define BASIC_MAX_VAR_NAME_LEN 64       // max length for variable names
+#define BASIC_MAX_STEPS 2000            // max AST node steps per frame before yielding
+#define BASIC_MAX_CALL_ARGS 8           // max number of arguments for function calls
+#define BASIC_MAX_INPUT_LEN 256         // max length for INPUT
 
 #include <stdbool.h>
 #include <stdint.h>
-
 
 //
 // @brief Indicate if the execution of a statement or the evaluation of an expression is successful
 //
 typedef struct {
-  bool has_error;
-  uint32_t line_number;
-  const char *error_msg;
+    bool has_error;
+    uint32_t line_number;
+    const char* error_msg;
 } runtime_result_t;
 
-#define RUNTIME_ERR(node, msg) (error_t) { .is_error = true, .line_number = (node)->line_number, .message = (msg) }
+#define RUNTIME_ERR(node, msg) \
+    (error_t) { .is_error = true, .line_number = (node)->line_number, .message = (msg) }
 
 #define CHECK_RUNTIME_ERR(statement) \
-  do { \
-    error_t __result; \
-    __result = statement; \
-    if (__result.is_error) { \
-      return __result; \
-    } \
-  } while(0)
-
-//
-// @brief AST node type classifications
-//
-typedef enum {
-  NODE_ASSIGN = 0,
-  NODE_CLS,
-  NODE_PRINT,
-  NODE_WHILE,
-  NODE_IF,
-  NODE_INPUT,
-  NODE_EVAL
-} node_type_t;
+    do {                             \
+        error_t __result;            \
+        __result = statement;        \
+        if (__result.is_error) {     \
+            return __result;         \
+        }                            \
+    } while (0)
 
 //
 // @brief Initialize the basic runtime
@@ -73,5 +59,4 @@ void basic_update();
 //
 void basic_draw();
 
-
-#endif //PRG32_BASIC_BASIC_RT_H
+#endif  // PRG32_BASIC_BASIC_RT_H

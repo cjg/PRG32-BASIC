@@ -10,27 +10,24 @@
 #ifndef PRG32_BASIC_TYPES_H
 #define PRG32_BASIC_TYPES_H
 
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
+
 #include "qnum.h"
 
 //
 // @brief Type of runtime variable, just int or string are supported by now
 //
-typedef enum {
-    VAL_INT,
-    VAL_REAL,
-    VAL_STR
-} val_type_t;
+typedef enum { VAL_INT, VAL_REAL, VAL_STR } val_type_t;
 
 //
 // @brief Zero-copy string descriptor pointing directly into source text
 // or managed by the ping-pong string poo
 //
 typedef struct {
-    const char *ptr; // pointer to string character data
-    uint16_t len; // length of the string
-    bool is_literal; // true if ptr references read-only source asset
+    const char* ptr;  // pointer to string character data
+    uint16_t len;     // length of the string
+    bool is_literal;  // true if ptr references read-only source asset
 } string_val_t;
 
 //
@@ -46,5 +43,4 @@ typedef struct {
     } data;
 } runtime_val_t;
 
-
-#endif //PRG32_BASIC_TYPES_H
+#endif  // PRG32_BASIC_TYPES_H

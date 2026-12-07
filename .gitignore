@@ -14,3 +14,6 @@ cmake-build-*
 .idea
 src/qnum.h
 src/easy_memory.h
+.cache/y
+.idea/
+build/

@@ -1,0 +1,5 @@
+BasedOnStyle: Google
+IndentWidth: 4
+ContinuationIndentWidth: 8
+UseTab: Never
+ColumnLimit: 120

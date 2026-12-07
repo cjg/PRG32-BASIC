@@ -4,23 +4,21 @@
 
 #include "expression.h"
 
-#include "lexer.h"
-#include "logging.h"
-#include "strpool.h"
-#include "builtin.h"
-#include "mini_ctype.h"
-
 #include <assert.h>
+#include <prg32.h>
 #include <string.h>
 
-#include "arena.h"
-
-#include <prg32.h>
+#include "ast.h"
+#include "builtin.h"
+#include "lexer.h"
+#include "logging.h"
+#include "mini_ctype.h"
+#include "strpool.h"
 
 //
 // Evaluate a logical AND / OR expression with short-circuiting
 //
-static error_t eval_logical(expr_node_t *expr, runtime_val_t *out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+static error_t eval_logical(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
     runtime_val_t left;
     CHECK_RUNTIME_ERR(eval_expression(expr->data.binary.left, &left, symbols));
 
@@ -55,7 +53,7 @@ static error_t eval_logical(expr_node_t *expr, runtime_val_t *out_val, symbol_en
 //
 // Evaluate a binary expression
 //
-static error_t eval_binary(expr_node_t *expr, runtime_val_t *out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
     if (expr->data.binary.op == TOKEN_AND || expr->data.binary.op == TOKEN_OR) {
         return eval_logical(expr, out_val, symbols);
     }
@@ -80,13 +78,13 @@ static error_t eval_binary(expr_node_t *expr, runtime_val_t *out_val, symbol_ent
     // string concatenation
     if (expr->data.binary.op == TOKEN_PLUS && left.type == VAL_STR && right.type == VAL_STR) {
         uint16_t total_len = left.data.str_val.len + right.data.str_val.len;
-        const char *p = strpool_alloc(NULL, total_len);
+        const char* p = strpool_alloc(NULL, total_len);
         if (!p) {
             if (left.type == VAL_STR) strpool_pop_roots(1);
             return RUNTIME_ERR(expr, "OUT OF MEMORY");
         }
         /* Safe concatenation into pool buffer */
-        char *dest = (char *) p;
+        char* dest = (char*)p;
         memcpy(dest, left.data.str_val.ptr, left.data.str_val.len);
         memcpy(dest + left.data.str_val.len, right.data.str_val.ptr, right.data.str_val.len);
 
@@ -117,13 +115,17 @@ static error_t eval_binary(expr_node_t *expr, runtime_val_t *out_val, symbol_ent
         qnum_t r = right.data.real_val;
         out_val->type = VAL_REAL;
         switch (expr->data.binary.op) {
-            case TOKEN_PLUS: out_val->data.real_val = qnum_add(l, r);
+            case TOKEN_PLUS:
+                out_val->data.real_val = qnum_add(l, r);
                 break;
-            case TOKEN_MINUS: out_val->data.real_val = qnum_sub(l, r);
+            case TOKEN_MINUS:
+                out_val->data.real_val = qnum_sub(l, r);
                 break;
-            case TOKEN_ASTERISK: out_val->data.real_val = qnum_mul(l, r);
+            case TOKEN_ASTERISK:
+                out_val->data.real_val = qnum_mul(l, r);
                 break;
-            case TOKEN_SLASH: if (qnum_eq(r, QNUM_ZERO)) return RUNTIME_ERR(expr, "DIVISION BY 0");
+            case TOKEN_SLASH:
+                if (qnum_eq(r, QNUM_ZERO)) return RUNTIME_ERR(expr, "DIVISION BY 0");
                 out_val->data.real_val = qnum_div(l, r);
                 break;
             case TOKEN_ASSIGN:
@@ -150,7 +152,8 @@ static error_t eval_binary(expr_node_t *expr, runtime_val_t *out_val, symbol_ent
                 out_val->type = VAL_INT;
                 out_val->data.int_val = qnum_ge(l, r) ? 1 : 0;
                 break;
-            default: return RUNTIME_ERR(expr, "UNEXPECTED BINARY EXPRESSION");
+            default:
+                return RUNTIME_ERR(expr, "UNEXPECTED BINARY EXPRESSION");
         }
         return SUCCESS();
     }
@@ -161,39 +164,51 @@ static error_t eval_binary(expr_node_t *expr, runtime_val_t *out_val, symbol_ent
         int32_t r = right.data.int_val;
         out_val->type = VAL_INT;
         switch (expr->data.binary.op) {
-            case TOKEN_PLUS: out_val->data.int_val = l + r;
+            case TOKEN_PLUS:
+                out_val->data.int_val = l + r;
                 break;
-            case TOKEN_MINUS: out_val->data.int_val = l - r;
+            case TOKEN_MINUS:
+                out_val->data.int_val = l - r;
                 break;
-            case TOKEN_ASTERISK: out_val->data.int_val = l * r;
+            case TOKEN_ASTERISK:
+                out_val->data.int_val = l * r;
                 break;
-            case TOKEN_SLASH: if (r == 0) return RUNTIME_ERR(expr, "DIVISION BY 0");
+            case TOKEN_SLASH:
+                if (r == 0) return RUNTIME_ERR(expr, "DIVISION BY 0");
                 out_val->data.int_val = l / r;
                 break;
-            case TOKEN_MOD: if (r == 0) return RUNTIME_ERR(expr, "DIVISION BY 0");
+            case TOKEN_MOD:
+                if (r == 0) return RUNTIME_ERR(expr, "DIVISION BY 0");
                 out_val->data.int_val = l % r;
                 break;
-            case TOKEN_ASSIGN: out_val->data.int_val = (l == r) ? 1 : 0;
+            case TOKEN_ASSIGN:
+                out_val->data.int_val = (l == r) ? 1 : 0;
                 break;
-            case TOKEN_NEQ: out_val->data.int_val = (l != r) ? 1 : 0;
+            case TOKEN_NEQ:
+                out_val->data.int_val = (l != r) ? 1 : 0;
                 break;
-            case TOKEN_LT: out_val->data.int_val = (l < r) ? 1 : 0;
+            case TOKEN_LT:
+                out_val->data.int_val = (l < r) ? 1 : 0;
                 break;
-            case TOKEN_GT: out_val->data.int_val = (l > r) ? 1 : 0;
+            case TOKEN_GT:
+                out_val->data.int_val = (l > r) ? 1 : 0;
                 break;
-            case TOKEN_LTE: out_val->data.int_val = (l <= r) ? 1 : 0;
+            case TOKEN_LTE:
+                out_val->data.int_val = (l <= r) ? 1 : 0;
                 break;
-            case TOKEN_GTE: out_val->data.int_val = (l >= r) ? 1 : 0;
+            case TOKEN_GTE:
+                out_val->data.int_val = (l >= r) ? 1 : 0;
                 break;
-            default: return RUNTIME_ERR(expr, "UNEXPECTED BINARY EXPRESSION");
+            default:
+                return RUNTIME_ERR(expr, "UNEXPECTED BINARY EXPRESSION");
         }
         return SUCCESS();
     }
 
     if (left.type == VAL_STR && right.type == VAL_STR) {
-        const char *l = left.data.str_val.ptr;
+        const char* l = left.data.str_val.ptr;
         uint16_t l_len = left.data.str_val.len;
-        const char *r = right.data.str_val.ptr;
+        const char* r = right.data.str_val.ptr;
         uint16_t r_len = right.data.str_val.len;
         switch (expr->data.binary.op) {
             case TOKEN_ASSIGN:
@@ -213,7 +228,7 @@ static error_t eval_binary(expr_node_t *expr, runtime_val_t *out_val, symbol_ent
     return RUNTIME_ERR(expr, "UNEXPECTED EXPRESSION");
 }
 
-static error_t eval_call(expr_node_t * expr, runtime_val_t * out_val, symbol_entry_t * symbols) {
+static error_t eval_call(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t* symbols) {
     builtin_spec_t spec;
     if (!builtin_lookup_function(&spec, expr->data.call.fn_name, expr->data.call.fn_name_len)) {
         return RUNTIME_ERR(expr, "FUNCTION NOT FOUND");
@@ -226,8 +241,9 @@ static error_t eval_call(expr_node_t * expr, runtime_val_t * out_val, symbol_ent
         return RUNTIME_ERR(expr, "ARG COUNT MISMATCH");
     }
     runtime_val_t args[BASIC_MAX_CALL_ARGS];
-    for (uint8_t i = 0; i < expr->data.call.arg_count; i++) {
-        CHECK_RUNTIME_ERR(eval_expression(expr->data.call.args[i], &args[i], symbols));
+    int argc = 0;
+    for (expr_node_t* arg = expr->data.call.args; arg != NULL; arg = arg->next) {
+        CHECK_RUNTIME_ERR(eval_expression(arg, &args[argc++], symbols));
     }
     DEBUG("Eval call for function %s", expr->data.call.fn_name);
     error_t err = spec.execute(out_val, args);
@@ -237,7 +253,7 @@ static error_t eval_call(expr_node_t * expr, runtime_val_t * out_val, symbol_ent
     return SUCCESS();
 }
 
-static error_t eval_unary(expr_node_t * expr, runtime_val_t * out_val, symbol_entry_t * symbols) {
+static error_t eval_unary(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t* symbols) {
     runtime_val_t operand;
     CHECK_RUNTIME_ERR(eval_expression(expr->data.unary.expr, &operand, symbols));
 
@@ -270,7 +286,7 @@ static error_t eval_unary(expr_node_t * expr, runtime_val_t * out_val, symbol_en
     }
 }
 
-static error_t eval_inkey(expr_node_t * expr, runtime_val_t * out_val, symbol_entry_t * symbols) {
+static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t* symbols) {
     out_val->type = VAL_STR;
     uint16_t k = prg32_ps2kbd_read_key();
 
@@ -283,8 +299,8 @@ static error_t eval_inkey(expr_node_t * expr, runtime_val_t * out_val, symbol_en
     }
 
     if (isprint(k)) {
-        char ch = (char) k;
-        const char *ptr = strpool_alloc(&ch, 1);
+        char ch = (char)k;
+        const char* ptr = strpool_alloc(&ch, 1);
         if (ptr == NULL) {
             return RUNTIME_ERR(expr, "OUT OF MEMORY");
         }
@@ -300,7 +316,7 @@ static error_t eval_inkey(expr_node_t * expr, runtime_val_t * out_val, symbol_en
     return SUCCESS();
 }
 
-error_t eval_expression(expr_node_t *expr, runtime_val_t *out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+error_t eval_expression(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
     assert(expr != NULL);
 
     DEBUG("Evaluating expression of type: %d", expr->type);

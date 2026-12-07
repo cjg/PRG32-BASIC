@@ -4,13 +4,13 @@
 
 #include "interpreter.h"
 
-#include "console.h"
-#include "logging.h"
-#include "expression.h"
-
 #include <prg32.h>
-
 #include <string.h>
+
+#include "console.h"
+#include "expression.h"
+#include "logging.h"
+#include "parser.h"
 
 //
 // @brief Stackless AST advance logic using parent pointers.
@@ -18,7 +18,7 @@
 // Avoids C call-stack overflow on deep loops and allows seamless step-by-step
 // iteration between PRG32 update() and draw() callbacks.
 //
-static ast_node_t *advance_pc(ast_node_t *cur) {
+static ast_node_t* advance_pc(ast_node_t* cur) {
     if (!cur) return NULL;
 
     // if current node has a direct sequential next statement, return it
@@ -28,7 +28,7 @@ static ast_node_t *advance_pc(ast_node_t *cur) {
     }
 
     // otherwise, walk upward through parent containers
-    ast_node_t *p = cur->parent;
+    ast_node_t* p = cur->parent;
     DEBUG("Parent of %p (%u) is %p", cur, cur->line_number, p);
     while (p) {
         if (p->type == NODE_IF && p->next) {
@@ -42,11 +42,9 @@ static ast_node_t *advance_pc(ast_node_t *cur) {
     return NULL;
 }
 
-void interpreter_init(interpreter_t *interpreter) {
-    symbol_table_init(&interpreter->symbol_table);
-}
+void interpreter_init(interpreter_t* interpreter) { symbol_table_init(&interpreter->symbol_table); }
 
-error_t interpreter_begin(interpreter_t *interpreter, const char *script, uint32_t script_length) {
+error_t interpreter_begin(interpreter_t* interpreter, const char* script, uint32_t script_length) {
     error_t err = parser_parse(&interpreter->program, script, script_length, &interpreter->symbol_table);
     if (err.is_error) {
         return err;
@@ -57,7 +55,7 @@ error_t interpreter_begin(interpreter_t *interpreter, const char *script, uint32
     return SUCCESS();
 }
 
-error_t interpreter_update(interpreter_t *interpreter, bool *completed) {
+error_t interpreter_update(interpreter_t* interpreter, bool* completed) {
     bool handling_input = false;
     error_t err = input_handler_update(&interpreter->input_handler, &handling_input);
     if (err.is_error) {
@@ -88,24 +86,23 @@ error_t interpreter_update(interpreter_t *interpreter, bool *completed) {
             case NODE_ASSIGN: {
                 runtime_val_t val;
                 error_t err = eval_expression(interpreter->program_counter->data.assign.expr, &val,
-                    interpreter->symbol_table.symbols);
+                                              interpreter->symbol_table.symbols);
                 if (err.is_error) {
                     DEBUG("Error evaluating expression: %s", err.message);
                     return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
                 }
                 interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot].val = val;
-            }
-            break;
+            } break;
             case NODE_WHILE: {
                 runtime_val_t cond;
                 error_t err = eval_expression(interpreter->program_counter->data.while_stmt.cond, &cond,
-                    interpreter->symbol_table.symbols);
+                                              interpreter->symbol_table.symbols);
                 if (err.is_error) {
                     return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
                 }
                 if (cond.type != VAL_INT) {
                     return ERROR_AT_LINE(interpreter->program_counter->line_number,
-                        "WHILE CONDITION MUST BE AN INTEGER");
+                                         "WHILE CONDITION MUST BE AN INTEGER");
                 }
                 if (cond.data.int_val != 0) {
                     if (interpreter->program_counter->data.while_stmt.body) {
@@ -118,13 +115,12 @@ error_t interpreter_update(interpreter_t *interpreter, bool *completed) {
             case NODE_IF: {
                 runtime_val_t cond;
                 error_t err = eval_expression(interpreter->program_counter->data.if_stmt.cond, &cond,
-                    interpreter->symbol_table.symbols);
+                                              interpreter->symbol_table.symbols);
                 if (err.is_error) {
                     return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
                 }
                 if (cond.type != VAL_INT) {
-                    return ERROR_AT_LINE(interpreter->program_counter->line_number,
-                        "IF CONDITION MUST BE AN INTEGER");
+                    return ERROR_AT_LINE(interpreter->program_counter->line_number, "IF CONDITION MUST BE AN INTEGER");
                 }
                 if (cond.data.int_val != 0) {
                     if (interpreter->program_counter->data.if_stmt.then_body) {
@@ -140,7 +136,7 @@ error_t interpreter_update(interpreter_t *interpreter, bool *completed) {
             case NODE_EVAL:
                 runtime_val_t out_val;
                 error_t err = eval_expression(interpreter->program_counter->data.eval.expr, &out_val,
-                    interpreter->symbol_table.symbols);
+                                              interpreter->symbol_table.symbols);
                 if (err.is_error) {
                     DEBUG("Error evaluating expression: %s", err.message);
                     return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
@@ -154,7 +150,7 @@ error_t interpreter_update(interpreter_t *interpreter, bool *completed) {
     return SUCCESS();
 }
 
-error_t interpreter_draw(interpreter_t *interpreter) {
+error_t interpreter_draw(interpreter_t* interpreter) {
     static char print_buffer[256];
 
     if (input_handler_draw(&interpreter->input_handler)) {
@@ -172,7 +168,7 @@ error_t interpreter_draw(interpreter_t *interpreter) {
             case NODE_PRINT: {
                 DEBUG("Executing PRINT at line %d", interpreter->program_counter->line_number);
                 runtime_val_t val;
-                expr_node_t *curr = interpreter->program_counter->data.print_stmt.expr;
+                expr_node_t* curr = interpreter->program_counter->data.print_stmt.expr;
                 while (curr) {
                     error_t err = eval_expression(curr, &val, interpreter->symbol_table.symbols);
                     if (err.is_error) {
@@ -196,12 +192,11 @@ error_t interpreter_draw(interpreter_t *interpreter) {
                     curr = curr->next;
                 }
                 console_print_nl();
-            }
-            break;
+            } break;
             case NODE_INPUT:
-                input_handler_begin(&interpreter->input_handler,  interpreter->program_counter->data.input_stmt.prompt,
-                    interpreter->program_counter->data.input_stmt.var_slot,
-                    interpreter->program_counter->line_number, interpreter->symbol_table.symbols);
+                input_handler_begin(&interpreter->input_handler, interpreter->program_counter->data.input_stmt.prompt,
+                                    interpreter->program_counter->data.input_stmt.var_slot,
+                                    interpreter->program_counter->line_number, interpreter->symbol_table.symbols);
                 // I don't know ... advancing the PC while still executing the instruction ...
                 interpreter->program_counter = advance_pc(interpreter->program_counter);
                 return SUCCESS();

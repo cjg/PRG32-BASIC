@@ -5,12 +5,12 @@
 #ifndef PRG32_BASIC_BUILTIN_H
 #define PRG32_BASIC_BUILTIN_H
 
-#include "types.h"
-#include "error.h"
-
 #include <stdint.h>
 
-typedef error_t (*builtin_function_handler_t)(runtime_val_t *out_val, runtime_val_t *args);
+#include "error.h"
+#include "types.h"
+
+typedef error_t (*builtin_function_handler_t)(runtime_val_t* out_val, runtime_val_t* args);
 
 typedef struct {
     uint8_t num_args;
@@ -20,6 +20,6 @@ typedef struct {
 //
 // Return builtin function from name
 //
-bool builtin_lookup_function(builtin_spec_t *spec, const char *name, uint16_t len);
+bool builtin_lookup_function(builtin_spec_t* spec, const char* name, uint16_t len);
 
-#endif //PRG32_BASIC_BUILTIN_H
+#endif  // PRG32_BASIC_BUILTIN_H

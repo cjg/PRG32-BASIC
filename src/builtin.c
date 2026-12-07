@@ -4,24 +4,21 @@
 
 #include "builtin.h"
 
-#include "console.h"
-
-#include <string.h>
-
-#include "fp.h"
-
 #include <prg32.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 #include "arena.h"
+#include "fp.h"
 
-#define BUILTIN_OK() (builtin_result_t) { .has_error = false, .error = NULL }
-#define BUILTIN_ERR(msg) ((builtin_result_t) { .has_error = false, .error = (msg) })
+#define BUILTIN_OK() \
+    (builtin_result_t) { .has_error = false, .error = NULL }
+#define BUILTIN_ERR(msg) ((builtin_result_t){.has_error = false, .error = (msg)})
 
-extern int atoi(const char *);
+extern int atoi(const char*);
 
-static error_t execute_int(runtime_val_t *out_val, runtime_val_t *args) {
+static error_t execute_int(runtime_val_t* out_val, runtime_val_t* args) {
     out_val->type = VAL_INT;
     if (args[0].type == VAL_INT) {
         out_val->data.int_val = args[0].data.int_val;
@@ -33,20 +30,20 @@ static error_t execute_int(runtime_val_t *out_val, runtime_val_t *args) {
     return SUCCESS();
 }
 
-static error_t execute_ticks(runtime_val_t *out_val, runtime_val_t *args) {
+static error_t execute_ticks(runtime_val_t* out_val, runtime_val_t* args) {
     // FIXME: VAL_INT is too small
     out_val->type = VAL_INT;
     out_val->data.int_val = prg32_ticks_ms();
     return SUCCESS();
 }
 
-static error_t execute_rnd(runtime_val_t *out_val, runtime_val_t *args) {
+static error_t execute_rnd(runtime_val_t* out_val, runtime_val_t* args) {
     out_val->type = VAL_REAL;
 
 #ifdef PRG32_BASIC_DEBUG
     srand(time(NULL));
     int r = rand();
-    out_val->data.real_val = float_to_qnum((double) r / RAND_MAX);
+    out_val->data.real_val = float_to_qnum((double)r / RAND_MAX);
 #else
 #define MAX_RANDOM (UINT32_MAX / 2 - 1)
     int32_t r = prg32_random_number(0, MAX_RANDOM);
@@ -57,7 +54,7 @@ static error_t execute_rnd(runtime_val_t *out_val, runtime_val_t *args) {
     return SUCCESS();
 }
 
-static error_t execute_sqrt(runtime_val_t *out_val, runtime_val_t *args) {
+static error_t execute_sqrt(runtime_val_t* out_val, runtime_val_t* args) {
     // if the argument is an INT we convert it to REAL
     if (args[0].type == VAL_INT) {
         args[0].type = VAL_REAL;
@@ -73,13 +70,13 @@ static error_t execute_sqrt(runtime_val_t *out_val, runtime_val_t *args) {
     return SUCCESS();
 }
 
-static error_t execute_val(runtime_val_t * out_val, runtime_val_t * args) {
+static error_t execute_val(runtime_val_t* out_val, runtime_val_t* args) {
     out_val->type = VAL_INT;
     if (args[0].type == VAL_INT || args[0].type == VAL_REAL) {
         *out_val = args[0];
     } else if (args[0].type == VAL_STR) {
         // first we skip leading spaces if any
-        const char *s = args[0].data.str_val.ptr;
+        const char* s = args[0].data.str_val.ptr;
         uint16_t len = args[0].data.str_val.len;
         while (len > 0 && (*s == ' ' || *s == '\t')) {
             s++;
@@ -128,7 +125,7 @@ static error_t fs_error(int error_code) {
     }
 }
 
-static error_t builtin_fopen(runtime_val_t * out_val, runtime_val_t * args) {
+static error_t builtin_fopen(runtime_val_t* out_val, runtime_val_t* args) {
     out_val->type = VAL_INT;
     if (args[0].type != VAL_STR) {
         return ERROR_AT_LINE(0, "EXPECTED FILE ARGUMENT");
@@ -144,7 +141,7 @@ static error_t builtin_fopen(runtime_val_t * out_val, runtime_val_t * args) {
     return SUCCESS();
 }
 
-static error_t builtin_fclose(runtime_val_t * out_val, runtime_val_t * args) {
+static error_t builtin_fclose(runtime_val_t* out_val, runtime_val_t* args) {
     out_val->type = VAL_INT;
     if (args[0].type != VAL_INT) {
         return ERROR_AT_LINE(0, "EXPECTED FILE HANDLE");
@@ -152,7 +149,7 @@ static error_t builtin_fclose(runtime_val_t * out_val, runtime_val_t * args) {
     return fs_error(prg32_fs_close(args[0].data.int_val));
 }
 
-static error_t builtin_eof(runtime_val_t * out_val, runtime_val_t * args) {
+static error_t builtin_eof(runtime_val_t* out_val, runtime_val_t* args) {
     out_val->type = VAL_INT;
     if (args[0].type != VAL_INT) {
         return ERROR_AT_LINE(0, "EXPECTED FILE HANDLE");
@@ -165,14 +162,14 @@ static error_t builtin_eof(runtime_val_t * out_val, runtime_val_t * args) {
     return SUCCESS();
 }
 
-static error_t builtin_freadline(runtime_val_t * out_val, runtime_val_t * args) {
+static error_t builtin_freadline(runtime_val_t* out_val, runtime_val_t* args) {
     out_val->type = VAL_STR;
     if (args[0].type != VAL_INT) {
         return ERROR_AT_LINE(0, "EXPECTED FILE HANDLE");
     }
 #define READLINE_BLOCK_SIZE 1024
 
-    char *buffer = arena_alloc_temp(READLINE_BLOCK_SIZE);
+    char* buffer = arena_alloc_temp(READLINE_BLOCK_SIZE);
     if (buffer == NULL) {
         return ERROR_AT_LINE(0, "OUT OF MEMORY");
     }
@@ -196,7 +193,7 @@ static error_t builtin_freadline(runtime_val_t * out_val, runtime_val_t * args) 
         if (buffer_length == buffer_size) {
             // realloc
             uint16_t new_size = buffer_size + READLINE_BLOCK_SIZE;
-            char *new_buffer = arena_alloc_temp(new_size);
+            char* new_buffer = arena_alloc_temp(new_size);
             if (new_buffer == NULL) {
                 arena_free(buffer);
                 return ERROR_AT_LINE(0, "OUT OF MEMORY");
@@ -208,7 +205,7 @@ static error_t builtin_freadline(runtime_val_t * out_val, runtime_val_t * args) 
         }
         buffer[buffer_length] = '\0';
     }
-    char *ptr = arena_alloc(buffer_length + 1);
+    char* ptr = arena_alloc(buffer_length + 1);
     if (ptr == NULL) {
         return ERROR_AT_LINE(0, "OUT OF MEMORY");
     }
@@ -220,7 +217,7 @@ static error_t builtin_freadline(runtime_val_t * out_val, runtime_val_t * args) 
     return SUCCESS();
 }
 
-bool builtin_lookup_function(builtin_spec_t *spec, const char *name, uint16_t len) {
+bool builtin_lookup_function(builtin_spec_t* spec, const char* name, uint16_t len) {
     if (len == 3) {
         if (strncasecmp(name, "INT", len) == 0) {
             spec->num_args = 1;

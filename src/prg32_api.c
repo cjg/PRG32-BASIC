@@ -2,9 +2,8 @@
 // Created by Giuseppe Coviello on 12/2/26.
 //
 
-#include <prg32.h>
-
 #include <poll.h>
+#include <prg32.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,17 +44,13 @@ static void init_keyboard(void) {
 uint32_t prg32_ticks_ms() {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (int32_t) ((uint64_t) ts.tv_sec * 1000ULL + (uint64_t) ts.tv_nsec / 1000000ULL);
+    return (int32_t)((uint64_t)ts.tv_sec * 1000ULL + (uint64_t)ts.tv_nsec / 1000000ULL);
 }
 
 uint16_t prg32_ps2kbd_read_key() {
     init_keyboard();
 
-    struct pollfd pfd = {
-        .fd = STDIN_FILENO,
-        .events = POLLIN,
-        .revents = 0
-    };
+    struct pollfd pfd = {.fd = STDIN_FILENO, .events = POLLIN, .revents = 0};
     if (poll(&pfd, 1, 0) <= 0 || !(pfd.revents & POLLIN)) {
         return 0;
     }
@@ -66,14 +61,14 @@ uint16_t prg32_ps2kbd_read_key() {
         return 0;
     }
     DEBUG("Key: %c", c);
-    return (uint16_t) c;
+    return (uint16_t)c;
 }
 
 #define max_fds 8
 
-static FILE *open_files[max_fds] = {NULL};
+static FILE* open_files[max_fds] = {NULL};
 
-int8_t prg32_fs_open(const char *filename, const char *mode) {
+int8_t prg32_fs_open(const char* filename, const char* mode) {
     int8_t fd = -1;
     for (int8_t i = 0; i < max_fds; i++) {
         if (open_files[i] == NULL) {
@@ -90,14 +85,14 @@ int8_t prg32_fs_open(const char *filename, const char *mode) {
     return fd;
 }
 
-int32_t prg32_fs_read(int8_t fd, void *buf, uint16_t count) {
+int32_t prg32_fs_read(int8_t fd, void* buf, uint16_t count) {
     if (open_files[fd] == NULL) {
         return PRG32_FS_ERR_INVALID_FILE;
     }
     return fread(buf, count, 1, open_files[fd]);
 }
 
-int32_t prg32_fs_write(int8_t fd, const void *buf, uint16_t count) {
+int32_t prg32_fs_write(int8_t fd, const void* buf, uint16_t count) {
     if (open_files[fd] == NULL) {
         return PRG32_FS_ERR_INVALID_FILE;
     }
@@ -120,9 +115,7 @@ prg32_fs_error_t prg32_fs_eof(int8_t fd) {
     return feof(open_files[fd]);
 }
 
-void prg32_band_log(const char *message) {
-    fprintf(stderr, "\n[%s]\n", message);
-}
+void prg32_band_log(const char* message) { fprintf(stderr, "\n[%s]\n", message); }
 
 void prg32_console_clear() {
     for (int8_t i = 0; i < 100; i++) {

@@ -11,11 +11,11 @@
 typedef struct {
     bool is_error;
     uint16_t line_number;
-    const char *message;
+    const char* message;
 } error_t;
 
-#define SUCCESS() ((error_t){ .is_error = false, .line_number = 0, .message = NULL })
+#define SUCCESS() ((error_t){.is_error = false, .line_number = 0, .message = NULL})
 #define ERROR(parent, msg) ((error_t){.is_error = true, .line_number = parent->line_number, .message = (msg)})
 #define ERROR_AT_LINE(line_number_, msg) ((error_t){.is_error = true, .line_number = (line_number_), .message = (msg)})
 
-#endif //PRG32_BASIC_ERROR_H
+#endif  // PRG32_BASIC_ERROR_H

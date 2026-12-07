@@ -8,17 +8,17 @@
 #ifdef isupper
 #undef isupper
 #endif
-#define isupper(c) (((unsigned char) c) >= 'A' && ((unsigned char) c <= 'Z'))
+#define isupper(c) (((unsigned char)c) >= 'A' && ((unsigned char)c <= 'Z'))
 
 #ifdef islower
 #undef islower
 #endif
-#define islower(c) (((unsigned char) c) >= 'a' && ((unsigned char) c <= 'z'))
+#define islower(c) (((unsigned char)c) >= 'a' && ((unsigned char)c <= 'z'))
 
 #ifdef isdigit
 #undef isdigit
 #endif
-#define isdigit(c) (((unsigned char) c) >= '0' && ((unsigned char) c <= '9'))
+#define isdigit(c) (((unsigned char)c) >= '0' && ((unsigned char)c <= '9'))
 
 #ifdef isalpha
 #undef isalpha
@@ -35,4 +35,4 @@
 #endif
 #define isprint(c) ((unsigned char)(c) >= 0x20u && (unsigned char)(c) <= 0x7Eu)
 
-#endif //PRG32_BASIC_MINI_CTYPE_H
+#endif  // PRG32_BASIC_MINI_CTYPE_H

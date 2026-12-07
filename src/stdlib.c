@@ -2,13 +2,13 @@
 // Created by Giuseppe Coviello on 11/18/26.
 //
 
-#include <string.h>
 #include <stdio.h>
+#include <string.h>
 
-void *memcpy(void *dest, const void *src, size_t n) {
+void* memcpy(void* dest, const void* src, size_t n) {
     size_t i = 0;
-    char *d = dest;
-    const char *s = src;
+    char* d = dest;
+    const char* s = src;
     while (i < n) {
         *d++ = *s++;
         i++;
@@ -16,16 +16,16 @@ void *memcpy(void *dest, const void *src, size_t n) {
     return dest;
 }
 
-void *memset(void *dest, int c, size_t n) {
+void* memset(void* dest, int c, size_t n) {
     size_t i = 0;
-    char *d = dest;
+    char* d = dest;
     while (i < n) {
         *d++ = c;
         i++;
     }
 }
 
-size_t strlen(const char *s) {
+size_t strlen(const char* s) {
     size_t i = 0;
     while (s[i] != '\0') {
         i++;
@@ -33,7 +33,7 @@ size_t strlen(const char *s) {
     return i;
 }
 
-int strncmp(const char *s1, const char *s2, size_t n) {
+int strncmp(const char* s1, const char* s2, size_t n) {
     for (size_t i = 0; i < n; i++) {
         unsigned char c1 = (unsigned char)s1[i];
         unsigned char c2 = (unsigned char)s2[i];
@@ -50,7 +50,7 @@ int strncmp(const char *s1, const char *s2, size_t n) {
     return 0;
 }
 
-int strncasecmp(const char *s1, const char *s2, size_t n) {
+int strncasecmp(const char* s1, const char* s2, size_t n) {
     for (size_t i = 0; i < n; i++) {
         unsigned char c1 = (unsigned char)s1[i];
         unsigned char c2 = (unsigned char)s2[i];
@@ -74,7 +74,7 @@ int strncasecmp(const char *s1, const char *s2, size_t n) {
     return 0;
 }
 
-int atoi(const char *str) {
+int atoi(const char* str) {
     int result = 0;
     int sign = 1;
 

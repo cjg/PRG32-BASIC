@@ -5,21 +5,21 @@
 #include "parser.h"
 
 #include <assert.h>
-
-#include "arena.h"
-#include "lexer.h"
-#include "logging.h"
-#include "fp.h"
-
 #include <stdlib.h>
 #include <string.h>
+
+#include "arena.h"
+#include "ast.h"
+#include "fp.h"
+#include "lexer.h"
+#include "logging.h"
 
 // parser context tracking lexer state and lookahead token
 typedef struct {
     lexer_t lexer;
     token_t current;
     token_t peek_token;
-    symbol_table_t *symbol_table;
+    symbol_table_t* symbol_table;
     bool has_error;
 } parser_ctx_t;
 
@@ -29,16 +29,16 @@ typedef enum {
     PREC_AND,        /* AND */
     PREC_NOT,        /* NOT */
     PREC_COMPARISON, /* =, <>, <, >, <=, >= */
-    PREC_TERM, /* +, - */
-    PREC_FACTOR, /* *, /, % */
-    PREC_UNARY /* unary -, + */
+    PREC_TERM,       /* +, - */
+    PREC_FACTOR,     /* *, /, % */
+    PREC_UNARY       /* unary -, + */
 } precedence_t;
 
-static error_t parse_call(parser_ctx_t *parser, expr_node_t **node, token_t ident);
+static error_t parse_call(parser_ctx_t* parser, expr_node_t** node, token_t ident);
 
-static error_t parse_expression(parser_ctx_t *parser, expr_node_t **expr);
+static error_t parse_expression(parser_ctx_t* parser, expr_node_t** expr);
 
-static error_t parse_expression_bp(parser_ctx_t *parser, expr_node_t **node, precedence_t min_prec);
+static error_t parse_expression_bp(parser_ctx_t* parser, expr_node_t** node, precedence_t min_prec);
 
 static precedence_t get_infix_precedence(token_type_t type) {
     switch (type) {
@@ -68,8 +68,8 @@ static precedence_t get_infix_precedence(token_type_t type) {
 //
 // @brief Allocates and initializes an expression AST node from the static arena.
 //
-static expr_node_t *alloc_expr_node(parser_ctx_t *parser, int type, uint32_t line_number) {
-    expr_node_t *node = (expr_node_t *) arena_alloc(sizeof(expr_node_t));
+static expr_node_t* alloc_expr_node(parser_ctx_t* parser, int type, uint32_t line_number) {
+    expr_node_t* node = (expr_node_t*)arena_alloc(sizeof(expr_node_t));
     if (!node) {
         parser->has_error = true;
         return NULL;
@@ -82,7 +82,7 @@ static expr_node_t *alloc_expr_node(parser_ctx_t *parser, int type, uint32_t lin
 //
 // @brief Advances parser lookahead tokens.
 //
-static void parser_advance(parser_ctx_t *parser) {
+static void parser_advance(parser_ctx_t* parser) {
     parser->current = parser->peek_token;
     parser->peek_token = lexer_next(&parser->lexer);
     DEBUG("Current lexer token type: %d", parser->current.type);
@@ -91,7 +91,7 @@ static void parser_advance(parser_ctx_t *parser) {
 //
 // @brief Checks if current token matches expected type.
 //
-static bool parser_match(parser_ctx_t *parser, token_type_t type) {
+static bool parser_match(parser_ctx_t* parser, token_type_t type) {
     if (parser->current.type == type) {
         parser_advance(parser);
         return true;
@@ -102,13 +102,13 @@ static bool parser_match(parser_ctx_t *parser, token_type_t type) {
 //
 // @brief Parses a prefix expression: literals, variables, parentheses, unary ops, calls
 //
-static error_t parse_prefix(parser_ctx_t *parser, expr_node_t **node) {
+static error_t parse_prefix(parser_ctx_t* parser, expr_node_t** node) {
     token_t tok = parser->current;
     DEBUG("parse_prefix() token type: %d", tok.type);
 
     if (tok.type == TOKEN_LPAREN) {
         parser_advance(parser);
-        expr_node_t *inner = NULL;
+        expr_node_t* inner = NULL;
         error_t err = parse_expression_bp(parser, &inner, PREC_NONE);
         if (err.is_error) {
             return err;
@@ -125,7 +125,7 @@ static error_t parse_prefix(parser_ctx_t *parser, expr_node_t **node) {
         precedence_t prec = (tok.type == TOKEN_NOT) ? PREC_NOT : PREC_UNARY;
         DEBUG("parse_prefix() UNARY %d", tok.type);
         parser_advance(parser);
-        expr_node_t *operand;
+        expr_node_t* operand;
         error_t err = parse_expression_bp(parser, &operand, prec);
         if (err.is_error) {
             return err;
@@ -144,7 +144,7 @@ static error_t parse_prefix(parser_ctx_t *parser, expr_node_t **node) {
         if (!*node) {
             return ERROR_AT_LINE(parser->current.line, "OUT OF MEMORY");
         }
-        (*node)->data.int_val = (int32_t) atoi(tok.start);
+        (*node)->data.int_val = (int32_t)atoi(tok.start);
         parser_advance(parser);
         return SUCCESS();
     }
@@ -164,14 +164,10 @@ static error_t parse_prefix(parser_ctx_t *parser, expr_node_t **node) {
         if (!*node) {
             return ERROR_AT_LINE(parser->current.line, "OUT OF MEMORY");
         }
-        char *ptr = arena_alloc(tok.length + 1);
+        char* ptr = arena_alloc(tok.length + 1);
         memset(ptr, 0, tok.length + 1);
         memcpy(ptr, tok.start, tok.length);
-        (*node)->data.str_val = (string_val_t){
-            .ptr = ptr,
-            .len = (uint16_t) tok.length,
-            .is_literal = true
-        };
+        (*node)->data.str_val = (string_val_t){.ptr = ptr, .len = (uint16_t)tok.length, .is_literal = true};
         parser_advance(parser);
         return SUCCESS();
     }
@@ -210,10 +206,10 @@ static error_t parse_prefix(parser_ctx_t *parser, expr_node_t **node) {
 /**
  * @brief Pratt parsing expression precedence router
  */
-static error_t parse_expression_bp(parser_ctx_t *parser, expr_node_t **node, precedence_t min_prec) {
+static error_t parse_expression_bp(parser_ctx_t* parser, expr_node_t** node, precedence_t min_prec) {
     DEBUG("parse_expression_bp(min_prec=%d)", min_prec);
 
-    expr_node_t *left;
+    expr_node_t* left;
     error_t err = parse_prefix(parser, &left);
     if (err.is_error) {
         return err;
@@ -230,13 +226,13 @@ static error_t parse_expression_bp(parser_ctx_t *parser, expr_node_t **node, pre
         token_t op_token = parser->current;
         parser_advance(parser);
 
-        expr_node_t *right;
+        expr_node_t* right;
         err = parse_expression_bp(parser, &right, prec);
         if (err.is_error) {
             return err;
         }
 
-        expr_node_t *bin_node = alloc_expr_node(parser, EXPR_BINARY, op_token.line);
+        expr_node_t* bin_node = alloc_expr_node(parser, EXPR_BINARY, op_token.line);
         if (!bin_node) {
             return ERROR_AT_LINE(parser->current.line, "OUT OF MEMORY");
         }
@@ -250,11 +246,11 @@ static error_t parse_expression_bp(parser_ctx_t *parser, expr_node_t **node, pre
     return SUCCESS();
 }
 
-static error_t parse_expression(parser_ctx_t *parser, expr_node_t **expr) {
+static error_t parse_expression(parser_ctx_t* parser, expr_node_t** expr) {
     return parse_expression_bp(parser, expr, PREC_NONE);
 }
 
-static error_t parse_call(parser_ctx_t *parser, expr_node_t **call, token_t ident) {
+static error_t parse_call(parser_ctx_t* parser, expr_node_t** call, token_t ident) {
     // Consume '('
     parser_advance(parser);
 
@@ -263,26 +259,31 @@ static error_t parse_call(parser_ctx_t *parser, expr_node_t **call, token_t iden
         return ERROR_AT_LINE(parser->current.line, "OUT OF MEMORY");
     }
 
-    char *fn = arena_alloc(ident.length + 1);
+    char* fn = arena_alloc(ident.length + 1);
     memset(fn, 0, ident.length + 1);
     memcpy(fn, ident.start, ident.length);
 
     (*call)->data.call.fn_name = fn;
-    (*call)->data.call.fn_name_len = (uint16_t) ident.length;
+    (*call)->data.call.fn_name_len = (uint16_t)ident.length;
     (*call)->data.call.arg_count = 0;
 
     if (parser->current.type != TOKEN_RPAREN) {
+        expr_node_t args = {0};
+        args.next = NULL;
+        expr_node_t* curr = args.next;
+        (*call)->data.call.arg_count = 0;
         do {
-            if ((*call)->data.call.arg_count >= BASIC_MAX_CALL_ARGS) {
-                return ERROR_AT_LINE(parser->current.line, "TOO MANY ARGUMENTS");
-            }
-            expr_node_t *arg;
+            expr_node_t* arg;
             error_t err = parse_expression(parser, &arg);
             if (err.is_error) {
                 return err;
             }
-            (*call)->data.call.args[(*call)->data.call.arg_count++] = arg;
+            arg->next = NULL;
+            curr->next = arg;
+            curr = curr->next;
+            (*call)->data.call.arg_count += 1;
         } while (parser_match(parser, TOKEN_COMMA));
+        (*call)->data.call.args = args.next;
     }
 
     if (!parser_match(parser, TOKEN_RPAREN)) {
@@ -292,11 +293,11 @@ static error_t parse_call(parser_ctx_t *parser, expr_node_t **call, token_t iden
     return SUCCESS();
 }
 
-static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node_t *parent);
+static error_t parse_statement(ast_node_t** node, parser_ctx_t* parser, ast_node_t* parent);
 
-static error_t parse_if_block(parser_ctx_t *parser, ast_node_t *if_node, ast_node_t **out_body, bool stop_on_else) {
+static error_t parse_if_block(parser_ctx_t* parser, ast_node_t* if_node, ast_node_t** out_body, bool stop_on_else) {
     ast_node_t head_dummy = {0};
-    ast_node_t *curr = &head_dummy;
+    ast_node_t* curr = &head_dummy;
 
     for (;;) {
         while (parser->current.type == TOKEN_NEWLINE) {
@@ -308,7 +309,7 @@ static error_t parse_if_block(parser_ctx_t *parser, ast_node_t *if_node, ast_nod
         if (stop_on_else && parser->current.type == TOKEN_KW_ELSE) {
             break;
         }
-        ast_node_t *next = NULL;
+        ast_node_t* next = NULL;
         error_t err = parse_statement(&next, parser, if_node);
         if (err.is_error) {
             return err;
@@ -324,12 +325,12 @@ static error_t parse_if_block(parser_ctx_t *parser, ast_node_t *if_node, ast_nod
     return SUCCESS();
 }
 
-static error_t parse_if_statement(ast_node_t *node, parser_ctx_t *parser) {
+static error_t parse_if_statement(ast_node_t* node, parser_ctx_t* parser) {
     node->type = NODE_IF;
     node->data.if_stmt.then_body = NULL;
     node->data.if_stmt.else_body = NULL;
 
-    parser_advance(parser); // consume IF
+    parser_advance(parser);  // consume IF
     error_t err = parse_expression(parser, &node->data.if_stmt.cond);
     if (err.is_error) {
         return err;
@@ -366,7 +367,7 @@ static error_t parse_if_statement(ast_node_t *node, parser_ctx_t *parser) {
     if (parser_match(parser, TOKEN_KW_ELSE)) {
         if (parser->current.type == TOKEN_KW_IF) {
             // Chained ELSE IF ... END IF
-            ast_node_t *else_if = (ast_node_t *) arena_alloc(sizeof(ast_node_t));
+            ast_node_t* else_if = (ast_node_t*)arena_alloc(sizeof(ast_node_t));
             if (!else_if) {
                 return ERROR_AT_LINE(parser->current.line, "OUT OF MEMORY");
             }
@@ -397,7 +398,7 @@ static error_t parse_if_statement(ast_node_t *node, parser_ctx_t *parser) {
 //
 // @brief Parses an individual statement node.
 //
-static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node_t *parent) {
+static error_t parse_statement(ast_node_t** node, parser_ctx_t* parser, ast_node_t* parent) {
     DEBUG("Current token type: %d\n", parser->current.type);
     // skip newlines
     while (parser->current.type == TOKEN_NEWLINE) {
@@ -413,7 +414,7 @@ static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node
 
     DEBUG("Parsing statement %d at '%s'", parser->current.type, parser->current.start);
 
-    *node = (ast_node_t *) arena_alloc(sizeof(ast_node_t));
+    *node = (ast_node_t*)arena_alloc(sizeof(ast_node_t));
     if (!*node) {
         return ERROR_AT_LINE(parser->current.line, "OUT OF MEMORY");
     }
@@ -445,9 +446,9 @@ static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node
         parser_advance(parser);
 
         expr_node_t head = {0};
-        expr_node_t *current = &head;
+        expr_node_t* current = &head;
         do {
-            expr_node_t *expr;
+            expr_node_t* expr;
             error_t err = parse_expression(parser, &expr);
             if (err.is_error) {
                 return err;
@@ -473,7 +474,7 @@ static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node
         DEBUG("Parsed loop condition %p", (*node)->data.while_stmt.cond);
 
         ast_node_t head_dummy = {0};
-        ast_node_t *curr = &head_dummy;
+        ast_node_t* curr = &head_dummy;
         bool end_found = false;
         for (;;) {
             while (parser->current.type == TOKEN_NEWLINE) {
@@ -483,7 +484,7 @@ static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node
                 break;
             }
             DEBUG("Parsing WHILE body, current type: %d", parser->current.type);
-            ast_node_t *next;
+            ast_node_t* next;
             // FIXME: check for END
             err = parse_statement(&next, parser, *node);
             if (err.is_error) {
@@ -511,7 +512,7 @@ static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node
     if (parser->current.type == TOKEN_KW_INPUT) {
         parser_advance(parser);
 
-        expr_node_t *prompt;
+        expr_node_t* prompt;
         error_t err = parse_expression(parser, &prompt);
         if (err.is_error) {
             return err;
@@ -543,7 +544,7 @@ static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node
     }
 
     if (parser->current.type == TOKEN_KW_INKEY) {
-        expr_node_t *expr = arena_alloc(sizeof(expr_node_t));
+        expr_node_t* expr = arena_alloc(sizeof(expr_node_t));
         if (!expr) {
             return ERROR_AT_LINE(parser->current.line, "OUT OF MEMORY");
         }
@@ -559,7 +560,7 @@ static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node
         token_t fn_ident = parser->current;
         parser_advance(parser);
 
-        expr_node_t *call_expr;
+        expr_node_t* call_expr;
         error_t err = parse_call(parser, &call_expr, fn_ident);
         if (err.is_error) {
             return err;
@@ -572,7 +573,7 @@ static error_t parse_statement(ast_node_t **node, parser_ctx_t *parser, ast_node
     return ERROR_AT_LINE(parser->current.line, "UNEXPECTED TOKEN");
 }
 
-error_t parser_parse(ast_node_t **program, const char *src, size_t len, symbol_table_t *symbol_table) {
+error_t parser_parse(ast_node_t** program, const char* src, size_t len, symbol_table_t* symbol_table) {
     parser_ctx_t parser;
     parser.symbol_table = symbol_table;
     lexer_init(&parser.lexer, src, len);
@@ -583,11 +584,11 @@ error_t parser_parse(ast_node_t **program, const char *src, size_t len, symbol_t
     parser_advance(&parser);
 
     ast_node_t head_dummy = {0};
-    ast_node_t *curr = &head_dummy;
+    ast_node_t* curr = &head_dummy;
 
     while (parser.current.type != TOKEN_EOF && !parser.has_error) {
         DEBUG("Parsing statement |%s|\n", parser.current.start);
-        ast_node_t *statement;
+        ast_node_t* statement;
         error_t err = parse_statement(&statement, &parser, NULL);
         if (err.is_error) {
             return err;

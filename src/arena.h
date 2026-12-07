@@ -11,8 +11,8 @@
 #ifndef PRG32_BASIC_ARENA_H
 #define PRG32_BASIC_ARENA_H
 
-#include <stdlib.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 void arena_init();
 
@@ -33,11 +33,11 @@ void arena_reset(void);
 // @param size Number of bytes to allocate.
 // @return Pointer to the allocated memory chunk, or NULL if out of memory.
 //
-void *arena_alloc(size_t size);
-void *arena_alloc_temp(size_t size);
+void* arena_alloc(size_t size);
+void* arena_alloc_temp(size_t size);
 
-void arena_free(void *ptr);
+void arena_free(void* ptr);
 
-void arena_info(uint32_t *used);
+void arena_info(uint32_t* used);
 
-#endif //PRG32_BASIC_ARENA_H
+#endif  // PRG32_BASIC_ARENA_H

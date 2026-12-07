@@ -11,8 +11,6 @@
 #ifndef PRG32_BASIC_STRPOOL_H
 #define PRG32_BASIC_STRPOOL_H
 
-#include "basic_rt.h"
-
 #include <stdint.h>
 
 #include "symbol_table.h"
@@ -22,7 +20,7 @@
 //
 // @param symbol_table Table of registered variables
 //
-void strpool_init(symbol_entry_t *symbols, uint8_t symbols_count);
+void strpool_init(symbol_entry_t* symbols, uint8_t symbols_count);
 
 //
 // @brief Allocates space for a dynamic string in the active string bank.
@@ -34,7 +32,7 @@ void strpool_init(symbol_entry_t *symbols, uint8_t symbols_count);
 // @param len Length of the string in bytes.
 // @return Pointer to the newly allocated string buffer, or NULL if allocation fails.
 //
-const char *strpool_alloc(const char *src, uint16_t len);
+const char* strpool_alloc(const char* src, uint16_t len);
 
 //
 // @brief Pushes a string value descriptor onto the temporary expression root stack.
@@ -44,7 +42,7 @@ const char *strpool_alloc(const char *src, uint16_t len);
 //
 // @param str Pointer to the string descriptor to protect.
 //
-void strpool_push_root(string_val_t *str);
+void strpool_push_root(string_val_t* str);
 
 //
 // @brief Pops a specified number of items off the temporary expression root stack.
@@ -61,4 +59,4 @@ void strpool_pop_roots(uint8_t count);
 //
 void strpool_gc(void);
 
-#endif //PRG32_BASIC_STRPOOL_H
+#endif  // PRG32_BASIC_STRPOOL_H

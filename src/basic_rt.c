@@ -4,22 +4,21 @@
 
 #include "basic_rt.h"
 
+#include <prg32.h>
+
 #include "arena.h"
 #include "shell.h"
 
-#include <prg32.h>
-
 static shell_t shell;
 
-static void exit_funct(int r) {
-}
+static void exit_funct(int r) {}
 
 void basic_init() {
     arena_init();
     shell_init(&shell, exit_funct);
 }
 
-static void lousy_uint32_to_s(char *s, uint32_t val) {
+static void lousy_uint32_to_s(char* s, uint32_t val) {
     if (val == 0) {
         s[0] = '0';
         s[1] = 0;
@@ -51,6 +50,4 @@ void basic_update() {
     shell_update(&shell);
 }
 
-void basic_draw() {
-    shell_draw(&shell);
-}
+void basic_draw() { shell_draw(&shell); }
