@@ -10,7 +10,6 @@
 #include "basic_rt.h"
 #include "console.h"
 #include "expression.h"
-#include "logging.h"
 #include "mini_ctype.h"
 #include "strpool.h"
 
@@ -53,14 +52,14 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
 
     // so if the prompt has not been evaluated yet, let's do that first
     if (!handler->prompt_evaluated) {
-        DEBUG("Evaluating prompt expression");
+        prg32_debug("Evaluating prompt expression");
         runtime_val_t prompt_val;
         error_t err = eval_expression(handler->prompt_expr, &prompt_val, handler->symbols);
         if (err.is_error) {
             return err;
         }
         if (prompt_val.type != VAL_STR) {
-            DEBUG("Prompt not a string");
+            prg32_debug("Prompt not a string");
             handler->started = false;
             return ERROR_AT_LINE(handler->line_number, "INPUT PROMPT NOT A STRING");
         }
@@ -81,7 +80,7 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
         return SUCCESS();
     }
 
-    DEBUG("k = 0x%x", k);
+    prg32_debug("k = 0x%x", k);
 
     if (k == 0xa || k == 0xd) {
         // completed the input
@@ -94,7 +93,7 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
         handler->symbols[handler->var_slot].val.data.str_val =
                 (string_val_t){.ptr = s, .len = handler->length, .is_literal = false};
         handler->finished = true;
-        DEBUG("Input finished");
+        prg32_debug("Input finished");
         return SUCCESS();
     }
 
@@ -126,7 +125,7 @@ bool input_handler_draw(input_handler_t* handler) {
         return false;
     }
     if (handler->finished) {
-        DEBUG("Finished");
+        prg32_debug("Finished");
         console_print_nl();
         handler->started = false;
         return false;
@@ -139,7 +138,7 @@ bool input_handler_draw(input_handler_t* handler) {
         // this is not nice, but I don't want to make a copy just for adding the
         // string terminator
         char last_char = 0;
-        DEBUG("Prompt length: %u", handler->prompt_string.len);
+        prg32_debug("Prompt length: %u", handler->prompt_string.len);
         for (uint16_t i = 0; i < handler->prompt_string.len; i++) {
             last_char = handler->prompt_string.ptr[i];
             console_print_char(last_char);

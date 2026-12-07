@@ -4,7 +4,7 @@
 
 #include "fp.h"
 
-#include "logging.h"
+#include <prg32.h>
 
 /* Converts decimal fraction frac_num / frac_den (where frac_den = 10^k, k <= 9)
    to 32-bit binary fraction bits / 2^32.
@@ -78,8 +78,6 @@ qnum_t fp_parse_qnum(const char* str) {
         qnum_t f;
         f.integer = 0;
         f.fraction = dec_frac_to_q32(frac_num, frac_den);
-        DEBUG("Leading zeroes: %u frac_num: %u frac_den: %u -> %lf", leading_zeroes, frac_num, frac_den,
-              qnum_to_double(f));
 
         if (frac_num > 0) {
             qnum.fraction = dec_frac_to_q32(frac_num, frac_den);

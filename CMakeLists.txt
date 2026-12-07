@@ -17,7 +17,6 @@ set(SOURCE_FILES
         src/arena.c
         src/basic_rt.c
         src/lexer.c
-        src/logging.c
         src/parser.c
         src/strpool.c
         src/symbol_table.c
@@ -109,6 +108,8 @@ elseif ("${BUILD_TYPE}" STREQUAL "host")
             src/main.c
             src/prg32_api.c
     )
+
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -g")
 
     target_compile_definitions(prg32-basic
             PRIVATE

@@ -8,9 +8,9 @@
 #include <string.h>
 
 #include "arena.h"
+#include "ast.h"
 #include "console.h"
 #include "interpreter.h"
-#include "logging.h"
 #include "strpool.h"
 
 #define PRG32_MAX_FILENAME_LENGTH 12
@@ -46,12 +46,12 @@ static char* next_token(char* s) {
     static char* ptr = NULL;
     if (s != NULL) {
         ptr = s;
-        DEBUG("next_token() start: |%s|", ptr);
+        prg32_debug("next_token() start: |%s|", ptr);
     } else {
-        DEBUG("next_token() remaining: |%s|", ptr);
+        prg32_debug("next_token() remaining: |%s|", ptr);
     }
     ptr = trim(ptr);
-    DEBUG("next_token() without spaces: |%s|", ptr);
+    prg32_debug("next_token() without spaces: |%s|", ptr);
     if (*ptr == '\0') {
         // no more tokens
         return NULL;
@@ -64,7 +64,7 @@ static char* next_token(char* s) {
         *ptr = '\0';
         ptr++;
     }
-    DEBUG("next_token() token: |%s|", token);
+    prg32_debug("next_token() token: |%s|", token);
     return token;
 }
 
@@ -110,6 +110,12 @@ void shell_init(shell_t* shell, void (*exit_funct)(int)) {
     shell->command = (symbol_entry_t){.active = true, .name = "", .slot = 0};
     interpreter_init(&shell->interpreter);
     reset(shell);
+    console_print_string("sizeof of expr_node_t ");
+    console_print_int(sizeof(expr_node_t));
+    console_print_nl();
+    console_print_string("sizeof of statement_node_t ");
+    console_print_int(sizeof(ast_node_t));
+    console_print_nl();
 }
 
 void shell_update(shell_t* shell) {
@@ -151,7 +157,7 @@ void shell_update(shell_t* shell) {
             shell->err = ERROR_AT_LINE(0, "FILE NOT PROVIDED");
             return;
         }
-        DEBUG("Filename: |%s|", filename);
+        prg32_debug("Filename: |%s|", filename);
         char* script = NULL;
         shell->err = read_script(&script, filename);
         if (shell->err.is_error) {

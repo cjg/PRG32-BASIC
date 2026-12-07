@@ -11,7 +11,6 @@
 #include "builtin.c"
 #include "basic_rt.c"
 #include "lexer.c"
-#include "logging.c"
 #include "parser.c"
 #include "strpool.c"
 #include "symbol_table.c"

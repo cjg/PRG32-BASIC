@@ -9,7 +9,6 @@
 
 #include "console.h"
 #include "expression.h"
-#include "logging.h"
 #include "parser.h"
 
 //
@@ -23,16 +22,16 @@ static ast_node_t* advance_pc(ast_node_t* cur) {
 
     // if current node has a direct sequential next statement, return it
     if (cur->next) {
-        DEBUG("Advancing PC to line %d type %d", cur->next->line_number, cur->next->type);
+        prg32_debug("Advancing PC to line %d type %d", cur->next->line_number, cur->next->type);
         return cur->next;
     }
 
     // otherwise, walk upward through parent containers
     ast_node_t* p = cur->parent;
-    DEBUG("Parent of %p (%u) is %p", cur, cur->line_number, p);
+    prg32_debug("Parent of %p (%u) is %p", cur, cur->line_number, p);
     while (p) {
         if (p->type == NODE_IF && p->next) {
-            DEBUG("Advancing PC from IF parent to line %d type %d", p->next->line_number, p->next->type);
+            prg32_debug("Advancing PC from IF parent to line %d type %d", p->next->line_number, p->next->type);
             return p->next;
         }
         p = p->parent;
@@ -75,7 +74,7 @@ error_t interpreter_update(interpreter_t* interpreter, bool* completed) {
     uint32_t steps = 0;
     // TODO: consider putting a timeout for yielding and avoid the watchdog trigger
     while (interpreter->program_counter != NULL && steps < BASIC_MAX_STEPS) {
-        DEBUG("Executing statement at line %d", interpreter->program_counter->line_number);
+        prg32_debug("Executing statement at line %d", interpreter->program_counter->line_number);
         steps++;
         switch (interpreter->program_counter->type) {
             case NODE_PRINT:
@@ -88,7 +87,7 @@ error_t interpreter_update(interpreter_t* interpreter, bool* completed) {
                 error_t err = eval_expression(interpreter->program_counter->data.assign.expr, &val,
                                               interpreter->symbol_table.symbols);
                 if (err.is_error) {
-                    DEBUG("Error evaluating expression: %s", err.message);
+                    prg32_debug("Error evaluating expression: %s", err.message);
                     return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
                 }
                 interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot].val = val;
@@ -138,7 +137,7 @@ error_t interpreter_update(interpreter_t* interpreter, bool* completed) {
                 error_t err = eval_expression(interpreter->program_counter->data.eval.expr, &out_val,
                                               interpreter->symbol_table.symbols);
                 if (err.is_error) {
-                    DEBUG("Error evaluating expression: %s", err.message);
+                    prg32_debug("Error evaluating expression: %s", err.message);
                     return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
                 }
                 break;
@@ -166,7 +165,7 @@ error_t interpreter_draw(interpreter_t* interpreter) {
         steps++;
         switch (interpreter->program_counter->type) {
             case NODE_PRINT: {
-                DEBUG("Executing PRINT at line %d", interpreter->program_counter->line_number);
+                prg32_debug("Executing PRINT at line %d", interpreter->program_counter->line_number);
                 runtime_val_t val;
                 expr_node_t* curr = interpreter->program_counter->data.print_stmt.expr;
                 while (curr) {

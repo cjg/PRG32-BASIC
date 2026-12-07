@@ -5,6 +5,7 @@
 #include "parser.h"
 
 #include <assert.h>
+#include <prg32.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -12,7 +13,6 @@
 #include "ast.h"
 #include "fp.h"
 #include "lexer.h"
-#include "logging.h"
 
 // parser context tracking lexer state and lookahead token
 typedef struct {
@@ -85,7 +85,7 @@ static expr_node_t* alloc_expr_node(parser_ctx_t* parser, int type, uint32_t lin
 static void parser_advance(parser_ctx_t* parser) {
     parser->current = parser->peek_token;
     parser->peek_token = lexer_next(&parser->lexer);
-    DEBUG("Current lexer token type: %d", parser->current.type);
+    prg32_debug("Current lexer token type: %d", parser->current.type);
 }
 
 //
@@ -104,7 +104,7 @@ static bool parser_match(parser_ctx_t* parser, token_type_t type) {
 //
 static error_t parse_prefix(parser_ctx_t* parser, expr_node_t** node) {
     token_t tok = parser->current;
-    DEBUG("parse_prefix() token type: %d", tok.type);
+    prg32_debug("parse_prefix() token type: %d", tok.type);
 
     if (tok.type == TOKEN_LPAREN) {
         parser_advance(parser);
@@ -123,7 +123,7 @@ static error_t parse_prefix(parser_ctx_t* parser, expr_node_t** node) {
 
     if (tok.type == TOKEN_NOT || tok.type == TOKEN_MINUS || tok.type == TOKEN_PLUS) {
         precedence_t prec = (tok.type == TOKEN_NOT) ? PREC_NOT : PREC_UNARY;
-        DEBUG("parse_prefix() UNARY %d", tok.type);
+        prg32_debug("parse_prefix() UNARY %d", tok.type);
         parser_advance(parser);
         expr_node_t* operand;
         error_t err = parse_expression_bp(parser, &operand, prec);
@@ -207,7 +207,7 @@ static error_t parse_prefix(parser_ctx_t* parser, expr_node_t** node) {
  * @brief Pratt parsing expression precedence router
  */
 static error_t parse_expression_bp(parser_ctx_t* parser, expr_node_t** node, precedence_t min_prec) {
-    DEBUG("parse_expression_bp(min_prec=%d)", min_prec);
+    prg32_debug("parse_expression_bp(min_prec=%d)", min_prec);
 
     expr_node_t* left;
     error_t err = parse_prefix(parser, &left);
@@ -215,7 +215,7 @@ static error_t parse_expression_bp(parser_ctx_t* parser, expr_node_t** node, pre
         return err;
     }
 
-    DEBUG("parse_expression_bp(): left->type = %d", left->type);
+    prg32_debug("parse_expression_bp(): left->type = %d", left->type);
 
     for (;;) {
         precedence_t prec = get_infix_precedence(parser->current.type);
@@ -251,6 +251,7 @@ static error_t parse_expression(parser_ctx_t* parser, expr_node_t** expr) {
 }
 
 static error_t parse_call(parser_ctx_t* parser, expr_node_t** call, token_t ident) {
+    prg32_debug("parse_call()");
     // Consume '('
     parser_advance(parser);
 
@@ -264,14 +265,15 @@ static error_t parse_call(parser_ctx_t* parser, expr_node_t** call, token_t iden
     memcpy(fn, ident.start, ident.length);
 
     (*call)->data.call.fn_name = fn;
-    (*call)->data.call.fn_name_len = (uint16_t)ident.length;
     (*call)->data.call.arg_count = 0;
 
     if (parser->current.type != TOKEN_RPAREN) {
         expr_node_t args = {0};
         args.next = NULL;
-        expr_node_t* curr = args.next;
+        expr_node_t* curr = &args;
         (*call)->data.call.arg_count = 0;
+        prg32_debug("parsing call args");
+        
         do {
             expr_node_t* arg;
             error_t err = parse_expression(parser, &arg);
@@ -284,6 +286,7 @@ static error_t parse_call(parser_ctx_t* parser, expr_node_t** call, token_t iden
             (*call)->data.call.arg_count += 1;
         } while (parser_match(parser, TOKEN_COMMA));
         (*call)->data.call.args = args.next;
+        prg32_debug("done parsing call args");
     }
 
     if (!parser_match(parser, TOKEN_RPAREN)) {
@@ -399,10 +402,10 @@ static error_t parse_if_statement(ast_node_t* node, parser_ctx_t* parser) {
 // @brief Parses an individual statement node.
 //
 static error_t parse_statement(ast_node_t** node, parser_ctx_t* parser, ast_node_t* parent) {
-    DEBUG("Current token type: %d\n", parser->current.type);
+    prg32_debug("Current token type: %d\n", parser->current.type);
     // skip newlines
     while (parser->current.type == TOKEN_NEWLINE) {
-        DEBUG("Advancing NL");
+        prg32_debug("Advancing NL");
         parser_advance(parser);
     }
 
@@ -412,7 +415,7 @@ static error_t parse_statement(ast_node_t** node, parser_ctx_t* parser, ast_node
         return SUCCESS();
     }
 
-    DEBUG("Parsing statement %d at '%s'", parser->current.type, parser->current.start);
+    prg32_debug("Parsing statement %d at '%s'", parser->current.type, parser->current.start);
 
     *node = (ast_node_t*)arena_alloc(sizeof(ast_node_t));
     if (!*node) {
@@ -464,14 +467,14 @@ static error_t parse_statement(ast_node_t** node, parser_ctx_t* parser, ast_node
 
     /* WHILE Loop */
     if (parser->current.type == TOKEN_KW_WHILE) {
-        DEBUG("WHILE loop");
+        prg32_debug("WHILE loop");
         (*node)->type = NODE_WHILE;
         parser_advance(parser);
         error_t err = parse_expression(parser, &(*node)->data.while_stmt.cond);
         if (err.is_error) {
             return err;
         }
-        DEBUG("Parsed loop condition %p", (*node)->data.while_stmt.cond);
+        prg32_debug("Parsed loop condition %p", (*node)->data.while_stmt.cond);
 
         ast_node_t head_dummy = {0};
         ast_node_t* curr = &head_dummy;
@@ -483,7 +486,7 @@ static error_t parse_statement(ast_node_t** node, parser_ctx_t* parser, ast_node
             if (parser->current.type == TOKEN_KW_END || parser->current.type == TOKEN_EOF) {
                 break;
             }
-            DEBUG("Parsing WHILE body, current type: %d", parser->current.type);
+            prg32_debug("Parsing WHILE body, current type: %d", parser->current.type);
             ast_node_t* next;
             // FIXME: check for END
             err = parse_statement(&next, parser, *node);
@@ -533,7 +536,7 @@ static error_t parse_statement(ast_node_t** node, parser_ctx_t* parser, ast_node
         (*node)->data.input_stmt.var_slot = var_slot;
         (*node)->data.input_stmt.prompt = prompt;
         parser_advance(parser);
-        DEBUG("Parsed INPUT statement");
+        prg32_debug("Parsed INPUT statement");
         return SUCCESS();
     }
 
@@ -587,7 +590,7 @@ error_t parser_parse(ast_node_t** program, const char* src, size_t len, symbol_t
     ast_node_t* curr = &head_dummy;
 
     while (parser.current.type != TOKEN_EOF && !parser.has_error) {
-        DEBUG("Parsing statement |%s|\n", parser.current.start);
+        prg32_debug("Parsing statement |%s|\n", parser.current.start);
         ast_node_t* statement;
         error_t err = parse_statement(&statement, &parser, NULL);
         if (err.is_error) {
@@ -597,7 +600,7 @@ error_t parser_parse(ast_node_t** program, const char* src, size_t len, symbol_t
         if (statement == NULL) {
             break;
         }
-        DEBUG("Parsed statement type %d\n", statement->type);
+        prg32_debug("Parsed statement type %d\n", statement->type);
         curr->next = statement;
         curr = statement;
         curr->next = NULL;

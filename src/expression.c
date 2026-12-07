@@ -11,7 +11,6 @@
 #include "ast.h"
 #include "builtin.h"
 #include "lexer.h"
-#include "logging.h"
 #include "mini_ctype.h"
 #include "strpool.h"
 
@@ -108,7 +107,7 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
         left.data.real_val = int_to_qnum(left.data.int_val);
     }
 
-    DEBUG("Binary, left type: %d right type: %d op: %d", left.type, right.type, expr->data.binary.op);
+    prg32_debug("Binary, left type: %d right type: %d op: %d", left.type, right.type, expr->data.binary.op);
 
     if (left.type == VAL_REAL && right.type == VAL_REAL) {
         qnum_t l = left.data.real_val;
@@ -230,11 +229,11 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
 
 static error_t eval_call(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t* symbols) {
     builtin_spec_t spec;
-    if (!builtin_lookup_function(&spec, expr->data.call.fn_name, expr->data.call.fn_name_len)) {
+    if (!builtin_lookup_function(&spec, expr->data.call.fn_name)) {
         return RUNTIME_ERR(expr, "FUNCTION NOT FOUND");
     }
     if (expr->data.call.arg_count != spec.num_args) {
-        DEBUG("Expected %d args, got %d", spec.num_args, expr->data.call.arg_count);
+        prg32_debug("Expected %d args, got %d", spec.num_args, expr->data.call.arg_count);
         return RUNTIME_ERR(expr, "FUNCTION ARGUMENTS COUNT MISMATCH");
     }
     if (spec.num_args != expr->data.call.arg_count) {
@@ -245,7 +244,7 @@ static error_t eval_call(expr_node_t* expr, runtime_val_t* out_val, symbol_entry
     for (expr_node_t* arg = expr->data.call.args; arg != NULL; arg = arg->next) {
         CHECK_RUNTIME_ERR(eval_expression(arg, &args[argc++], symbols));
     }
-    DEBUG("Eval call for function %s", expr->data.call.fn_name);
+    prg32_debug("Eval call for function %s", expr->data.call.fn_name);
     error_t err = spec.execute(out_val, args);
     if (err.is_error) {
         return RUNTIME_ERR(expr, err.message);
@@ -319,7 +318,7 @@ static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
 error_t eval_expression(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
     assert(expr != NULL);
 
-    DEBUG("Evaluating expression of type: %d", expr->type);
+    prg32_debug("Evaluating expression of type: %d", expr->type);
 
     switch (expr->type) {
         case EXPR_INT_LITERAL:

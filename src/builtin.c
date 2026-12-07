@@ -5,6 +5,7 @@
 #include "builtin.h"
 
 #include <prg32.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -217,7 +218,8 @@ static error_t builtin_freadline(runtime_val_t* out_val, runtime_val_t* args) {
     return SUCCESS();
 }
 
-bool builtin_lookup_function(builtin_spec_t* spec, const char* name, uint16_t len) {
+bool builtin_lookup_function(builtin_spec_t* spec, const char* name) {
+    uint32_t len = strlen(name);
     if (len == 3) {
         if (strncasecmp(name, "INT", len) == 0) {
             spec->num_args = 1;

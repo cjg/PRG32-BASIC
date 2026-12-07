@@ -11,8 +11,6 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "logging.h"
-
 static struct termios orig_termios;
 static bool termios_saved = false;
 
@@ -57,10 +55,10 @@ uint16_t prg32_ps2kbd_read_key() {
 
     unsigned char c = 0;
     if (read(STDIN_FILENO, &c, 1) <= 0) {
-        DEBUG("error");
+        prg32_debug("error");
         return 0;
     }
-    DEBUG("Key: %c", c);
+    prg32_debug("Key: %c", c);
     return (uint16_t)c;
 }
 
@@ -121,4 +119,7 @@ void prg32_console_clear() {
     for (int8_t i = 0; i < 100; i++) {
         printf("\n");
     }
+}
+
+void prg32_debug(const char *format, ...) {
 }

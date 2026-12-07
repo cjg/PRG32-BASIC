@@ -20,6 +20,6 @@ typedef struct {
 //
 // Return builtin function from name
 //
-bool builtin_lookup_function(builtin_spec_t* spec, const char* name, uint16_t len);
+bool builtin_lookup_function(builtin_spec_t* spec, const char* name);
 
 #endif  // PRG32_BASIC_BUILTIN_H
