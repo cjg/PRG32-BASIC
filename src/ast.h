@@ -15,7 +15,7 @@
 //
 // Statement type classifications
 //
-typedef enum { NODE_ASSIGN = 0, NODE_CLS, NODE_PRINT, NODE_WHILE, NODE_IF, NODE_INPUT, NODE_EVAL } statement_type_t;
+typedef enum { NODE_ASSIGN = 0, NODE_CLS, NODE_PRINT, NODE_WHILE, NODE_IF, NODE_INPUT, NODE_EVAL } __attribute__ ((__packed__)) statement_type_t;
 
 //
 // Expression type classification
@@ -29,14 +29,14 @@ typedef enum {
     EXPR_UNARY,
     EXPR_CALL,
     EXPR_INKEY
-} expression_type_t;
+} __attribute__ ((__packed__)) expression_type_t;
 
 //
 // Expression AST node structure
 //
 typedef struct expr_node expr_node_t;
-typedef struct expr_node {
-    uint32_t line_number;
+typedef struct __attribute__((packed)) expr_node {
+    uint16_t line_number;
     expr_node_t* next;  // single-linked list of expressions, for print and args
     expression_type_t type;
     union {
@@ -65,11 +65,11 @@ typedef struct expr_node {
 //  Statement AST node structures
 //
 typedef struct ast_node ast_node_t;
-struct ast_node {
+struct __attribute__((packed)) ast_node {
     statement_type_t type;
     ast_node_t* next;
     ast_node_t* parent;
-    uint32_t line_number;
+    uint16_t line_number;
 
     union {
         struct {

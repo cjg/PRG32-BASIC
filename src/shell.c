@@ -74,7 +74,7 @@ static error_t read_script(char** script, const char* filename) {
         return ERROR_AT_LINE(0, "ERROR OPENING FILE");
     }
 
-    char* buffer = arena_alloc(BASIC_SCRIPT_SIZE);
+    char* buffer = arena_alloc_temp(BASIC_SCRIPT_SIZE);
     if (buffer == NULL) {
         return ERROR_AT_LINE(0, "OUT OF MEMORY");
     }
@@ -105,7 +105,7 @@ static void run_interpreter(shell_t* shell) { shell->running_interpreter = true;
 void shell_init(shell_t* shell, void (*exit_funct)(int)) {
     shell->exit_funct = exit_funct;
     input_handler_init(&shell->input_handler);
-    shell->prompt.type = VAL_STR;
+    shell->prompt.type = EXPR_STR_LITERAL;
     shell->prompt.data.str_val = (string_val_t){.is_literal = true, .ptr = "> ", .len = 2};
     shell->command = (symbol_entry_t){.active = true, .name = "", .slot = 0};
     interpreter_init(&shell->interpreter);

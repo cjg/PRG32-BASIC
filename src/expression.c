@@ -239,6 +239,7 @@ static error_t eval_call(expr_node_t* expr, runtime_val_t* out_val, symbol_entry
     if (spec.num_args != expr->data.call.arg_count) {
         return RUNTIME_ERR(expr, "ARG COUNT MISMATCH");
     }
+    prg32_debug("eval_args for eval_call");
     runtime_val_t args[BASIC_MAX_CALL_ARGS];
     int argc = 0;
     for (expr_node_t* arg = expr->data.call.args; arg != NULL; arg = arg->next) {

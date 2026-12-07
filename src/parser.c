@@ -266,6 +266,7 @@ static error_t parse_call(parser_ctx_t* parser, expr_node_t** call, token_t iden
 
     (*call)->data.call.fn_name = fn;
     (*call)->data.call.arg_count = 0;
+    (*call)->data.call.args = NULL;
 
     if (parser->current.type != TOKEN_RPAREN) {
         expr_node_t args = {0};

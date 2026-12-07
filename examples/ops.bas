@@ -12,8 +12,10 @@ WHILE elapsed < 30000
     elapsed = TICKS() - t0
 END WHILE
 
-PRINT "Executed about "
-PRINT ops
-PRINT " integer operations in "
-PRINT elapsed
-PRINT " milliseconds"
+PRINT "Executed about ", ops, " integer operations in ", (elapsed / 1000.0), " seconds"
+PRINT "Press a key to exit"
+k = ""
+WHILE k = ""
+    k = INKEY
+END WHILE
+
