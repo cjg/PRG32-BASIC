@@ -18,13 +18,13 @@
 //
 // @brief Type of runtime variable, just int or string are supported by now
 //
-typedef enum { VAL_INT, VAL_REAL, VAL_STR } val_type_t;
+typedef enum { VAL_INT, VAL_REAL, VAL_STR } __attribute__((packed)) val_type_t;
 
 //
 // @brief Zero-copy string descriptor pointing directly into source text
 // or managed by the ping-pong string poo
 //
-typedef struct {
+typedef struct __attribute__((packed)) {
     const char* ptr;  // pointer to string character data
     uint16_t len;     // length of the string
     bool is_literal;  // true if ptr references read-only source asset
@@ -33,7 +33,7 @@ typedef struct {
 //
 // @brief Value container for variable storage.
 //
-typedef struct {
+typedef struct __attribute__((packed)) {
     val_type_t type;
 
     union {

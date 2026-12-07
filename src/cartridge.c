@@ -12,7 +12,6 @@
 #include "basic_rt.c"
 #include "lexer.c"
 #include "parser.c"
-#include "strpool.c"
 #include "symbol_table.c"
 #include "console.c"
 #include "expression.c"

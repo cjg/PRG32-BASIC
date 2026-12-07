@@ -18,7 +18,6 @@ set(SOURCE_FILES
         src/basic_rt.c
         src/lexer.c
         src/parser.c
-        src/strpool.c
         src/symbol_table.c
         src/stdlib.c
         src/expression.c

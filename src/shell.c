@@ -11,7 +11,6 @@
 #include "ast.h"
 #include "console.h"
 #include "interpreter.h"
-#include "strpool.h"
 
 #define PRG32_MAX_FILENAME_LENGTH 12
 
@@ -21,7 +20,6 @@ static void reset(shell_t* shell) {
         prg32_fs_close(i);
     }
 
-    strpool_init(&shell->command, 1);
     arena_reset();
     input_handler_begin(&shell->input_handler, &shell->prompt, 0, 0, &shell->command);
     shell->running_interpreter = false;
@@ -106,16 +104,11 @@ void shell_init(shell_t* shell, void (*exit_funct)(int)) {
     shell->exit_funct = exit_funct;
     input_handler_init(&shell->input_handler);
     shell->prompt.type = EXPR_STR_LITERAL;
-    shell->prompt.data.str_val = (string_val_t){.is_literal = true, .ptr = "> ", .len = 2};
+    static const char *prompt = "> ";
+    shell->prompt.data.str_val = (string_val_t){.is_literal = true, .ptr = prompt, .len = 2};
     shell->command = (symbol_entry_t){.active = true, .name = "", .slot = 0};
     interpreter_init(&shell->interpreter);
     reset(shell);
-    console_print_string("sizeof of expr_node_t ");
-    console_print_int(sizeof(expr_node_t));
-    console_print_nl();
-    console_print_string("sizeof of statement_node_t ");
-    console_print_int(sizeof(ast_node_t));
-    console_print_nl();
 }
 
 void shell_update(shell_t* shell) {

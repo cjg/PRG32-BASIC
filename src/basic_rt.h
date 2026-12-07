@@ -10,8 +10,6 @@
 
 #define BASIC_SCRIPT_SIZE (16 * 1024)   // 16 KB script size
 #define BASIC_ARENA_SIZE (80 * 1024)    // 90 KB static AST arena
-#define BASIC_STR_BANK_SIZE (4 * 1024)  // 1 KB per bank
-#define BASIC_MAX_ROOTS 8               // temporary expression root stack size
 #define BASIC_MAX_VARS 64               // max variable symbol slots
 #define BASIC_MAX_VAR_NAME_LEN 64       // max length for variable names
 #define BASIC_MAX_STEPS 2000            // max AST node steps per frame before yielding

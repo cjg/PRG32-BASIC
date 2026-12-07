@@ -1,5 +1,5 @@
 //
-// Created by cjg on 11/28/26.
+// Created by Giuseppe Coviello on 11/28/26.
 //
 
 #include "input_handler.h"
@@ -7,11 +7,11 @@
 #include <prg32.h>
 #include <string.h>
 
+#include "arena.h"
 #include "basic_rt.h"
 #include "console.h"
 #include "expression.h"
 #include "mini_ctype.h"
-#include "strpool.h"
 
 static char input_buffer[BASIC_MAX_INPUT_LEN] = {0};
 
@@ -52,20 +52,17 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
 
     // so if the prompt has not been evaluated yet, let's do that first
     if (!handler->prompt_evaluated) {
-        prg32_debug("Evaluating prompt expression");
         runtime_val_t prompt_val;
         error_t err = eval_expression(handler->prompt_expr, &prompt_val, handler->symbols);
         if (err.is_error) {
             return err;
         }
         if (prompt_val.type != VAL_STR) {
-            prg32_debug("Prompt not a string");
             handler->started = false;
             return ERROR_AT_LINE(handler->line_number, "INPUT PROMPT NOT A STRING");
         }
         handler->prompt_evaluated = true;
         handler->prompt_string = prompt_val.data.str_val;
-        strpool_push_root(&handler->prompt_string);
         return SUCCESS();
     }
 
@@ -84,11 +81,13 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
 
     if (k == 0xa || k == 0xd) {
         // completed the input
-        const char* s = strpool_alloc(handler->buffer, handler->length + 1);
+        char* s = arena_alloc(handler->length + 1);
         if (s == NULL) {
             handler->started = false;
             return ERROR_AT_LINE(handler->line_number, "OUT OF MEMORY");
         }
+        memset(s, 0, handler->length + 1);
+        memcpy(s, handler->buffer, handler->length);
         handler->symbols[handler->var_slot].val.type = VAL_STR;
         handler->symbols[handler->var_slot].val.data.str_val =
                 (string_val_t){.ptr = s, .len = handler->length, .is_literal = false};
@@ -106,12 +105,13 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
         return ERROR_AT_LINE(handler->line_number, "OUT OF MEMORY");
     }
 
-    handler->next_char = k;
     if (k == '\b') {
         if (handler->length > 0) {
+            handler->next_char = k;
             handler->length--;
         }
     } else {
+        handler->next_char = k;
         handler->buffer[handler->length] = handler->next_char;
         handler->length++;
     }
@@ -138,12 +138,13 @@ bool input_handler_draw(input_handler_t* handler) {
         // this is not nice, but I don't want to make a copy just for adding the
         // string terminator
         char last_char = 0;
-        prg32_debug("Prompt length: %u", handler->prompt_string.len);
         for (uint16_t i = 0; i < handler->prompt_string.len; i++) {
             last_char = handler->prompt_string.ptr[i];
             console_print_char(last_char);
         }
-        strpool_pop_roots(1);
+        if (!handler->prompt_string.is_literal) {
+            arena_free(handler->prompt_string.ptr);
+        }
         if (last_char != ' ') {
             console_print_char(' ');
         }

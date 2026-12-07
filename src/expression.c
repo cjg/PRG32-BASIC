@@ -7,12 +7,13 @@
 #include <assert.h>
 #include <prg32.h>
 #include <string.h>
+#include <time.h>
 
+#include "arena.h"
 #include "ast.h"
 #include "builtin.h"
 #include "lexer.h"
 #include "mini_ctype.h"
-#include "strpool.h"
 
 //
 // Evaluate a logical AND / OR expression with short-circuiting
@@ -60,41 +61,34 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
     runtime_val_t left, right;
     CHECK_RUNTIME_ERR(eval_expression(expr->data.binary.left, &left, symbols));
 
-    // push temporary root for string evaluation safety during GC
-    if (left.type == VAL_STR) {
-        strpool_push_root(&left.data.str_val);
-    }
-
     error_t result = eval_expression(expr->data.binary.right, &right, symbols);
     if (result.is_error) {
-        if (left.type == VAL_STR) {
-            // how I wish we had defer()
-            strpool_pop_roots(1);
-        }
         return result;
     }
 
     // string concatenation
     if (expr->data.binary.op == TOKEN_PLUS && left.type == VAL_STR && right.type == VAL_STR) {
-        uint16_t total_len = left.data.str_val.len + right.data.str_val.len;
-        const char* p = strpool_alloc(NULL, total_len);
+        uint16_t total_len = left.data.str_val.len + right.data.str_val.len + 1;
+        char* p = arena_alloc(total_len);
         if (!p) {
-            if (left.type == VAL_STR) strpool_pop_roots(1);
             return RUNTIME_ERR(expr, "OUT OF MEMORY");
         }
         /* Safe concatenation into pool buffer */
-        char* dest = (char*)p;
-        memcpy(dest, left.data.str_val.ptr, left.data.str_val.len);
-        memcpy(dest + left.data.str_val.len, right.data.str_val.ptr, right.data.str_val.len);
+        memset(p, 0, total_len);
+        memcpy(p, left.data.str_val.ptr, left.data.str_val.len);
+        memcpy(p + left.data.str_val.len, right.data.str_val.ptr, right.data.str_val.len);
 
-        if (left.type == VAL_STR) strpool_pop_roots(1);
+        if (!left.data.str_val.is_literal) {
+            arena_free(left.data.str_val.ptr);
+        }
+        if (!right.data.str_val.is_literal) {
+            arena_free(right.data.str_val.ptr);
+        }
 
         out_val->type = VAL_STR;
         out_val->data.str_val = (string_val_t){.ptr = p, .len = total_len, .is_literal = false};
         return SUCCESS();
     }
-
-    if (left.type == VAL_STR) strpool_pop_roots(1);
 
     // promoting to REAL if one of the two is a REAL
     if (left.type == VAL_REAL && right.type == VAL_INT) {
@@ -300,10 +294,12 @@ static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
 
     if (isprint(k)) {
         char ch = (char)k;
-        const char* ptr = strpool_alloc(&ch, 1);
+        char* ptr = arena_alloc(2);
         if (ptr == NULL) {
             return RUNTIME_ERR(expr, "OUT OF MEMORY");
         }
+        ptr[0] = ch;
+        ptr[1] = 0;
         out_val->data.str_val.ptr = ptr;
         out_val->data.str_val.len = 1;
         out_val->data.str_val.is_literal = false;
