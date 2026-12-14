@@ -65,7 +65,7 @@ typedef struct __attribute__((packed)) expr_node {
 //  Statement AST node structures
 //
 typedef struct ast_node ast_node_t;
-struct __attribute__((packed)) ast_node {
+struct ast_node {
     statement_type_t type;
     ast_node_t* next;
     ast_node_t* parent;

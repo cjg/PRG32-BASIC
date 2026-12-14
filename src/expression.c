@@ -282,7 +282,7 @@ static error_t eval_unary(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
 
 static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t* symbols) {
     out_val->type = VAL_STR;
-    uint16_t k = prg32_ps2kbd_read_key();
+    uint16_t k = prg32_read_key();
 
     if (k == 0) {
         out_val->type = VAL_STR;

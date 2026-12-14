@@ -11,6 +11,7 @@
 #include <time.h>
 
 #include "arena.h"
+#include "error.h"
 #include "fp.h"
 
 #define BUILTIN_OK() \
@@ -109,20 +110,26 @@ static error_t execute_val(runtime_val_t* out_val, runtime_val_t* args) {
 }
 
 static error_t fs_error(int error_code) {
-    if (error_code == PRG32_FS_OK) {
+    if (error_code >= 0) {
         return SUCCESS();
     }
     switch (error_code) {
-        case PRG32_FS_ERR_TOO_MANY_OPENFILES:
-            return ERROR_AT_LINE(0, "TOO MANY OPEN FILES");
-        case PRG32_FS_ERR_FILE_NOT_FOUND:
+        case PRG32_SD_ERR_UNAVAILABLE:
+            return ERROR_AT_LINE(0, "NO SD CARD");
+        case PRG32_SD_ERR_NAME:
+            return ERROR_AT_LINE(0, "INVALID FILE NAME");
+        case PRG32_SD_ERR_NOT_FOUND:
             return ERROR_AT_LINE(0, "FILE NOT FOUND");
-        case PRG32_FS_ERR_NAME_LENGTH:
-            return ERROR_AT_LINE(0, "NAME TOO LONG");
-        case PRG32_FS_ERR_INVALID_FILE:
+        case PRG32_SD_ERR_HANDLE:
             return ERROR_AT_LINE(0, "INVALID FILE HANDLE");
-        default:
-            return ERROR_AT_LINE(0, "ERROR OPENING FILE");
+        case PRG32_SD_ERR_TOO_MANY:
+            return ERROR_AT_LINE(0, "TOO MANY OPEN FILES");
+        case PRG32_SD_ERR_IO:
+            return ERROR_AT_LINE(0, "I/O ERROR");
+        case PRG32_SD_ERR_FULL:
+            return ERROR_AT_LINE(0, "SD CARD FULL");
+        case PRG32_SD_ERR_INVALID:
+            return ERROR_AT_LINE(0, "INVALID FILE I/O OP");
     }
 }
 
@@ -134,7 +141,19 @@ static error_t builtin_fopen(runtime_val_t* out_val, runtime_val_t* args) {
     if (args[1].type != VAL_STR) {
         return ERROR_AT_LINE(0, "EXPECTED OPEN MODE");
     }
-    int8_t fd = prg32_fs_open(args[0].data.str_val.ptr, args[1].data.str_val.ptr);
+
+    uint32_t mode;
+    for (const char* ptr = args[1].data.str_val.ptr; *ptr != 0; ptr++) {
+        if (*ptr == 'r' || *ptr == 'R') {
+            mode |= PRG32_SD_READ;
+        } else if (*ptr == 'w' || *ptr == 'W') {
+            mode |= PRG32_SD_WRITE;
+        } else if (*ptr == 'a' || *ptr == 'A') {
+            mode |= PRG32_SD_APPEND;
+        }
+    }
+
+    int8_t fd = prg32_sd_open(args[0].data.str_val.ptr, mode);
     if (fd < 0) {
         return fs_error(fd);
     }
@@ -147,7 +166,7 @@ static error_t builtin_fclose(runtime_val_t* out_val, runtime_val_t* args) {
     if (args[0].type != VAL_INT) {
         return ERROR_AT_LINE(0, "EXPECTED FILE HANDLE");
     }
-    return fs_error(prg32_fs_close(args[0].data.int_val));
+    return fs_error(prg32_sd_close(args[0].data.int_val));
 }
 
 static error_t builtin_eof(runtime_val_t* out_val, runtime_val_t* args) {
@@ -155,7 +174,7 @@ static error_t builtin_eof(runtime_val_t* out_val, runtime_val_t* args) {
     if (args[0].type != VAL_INT) {
         return ERROR_AT_LINE(0, "EXPECTED FILE HANDLE");
     }
-    prg32_fs_error_t error_code = prg32_fs_eof(args[0].data.int_val);
+    int error_code = prg32_sd_eof(args[0].data.int_val);
     if (error_code < 0) {
         return fs_error(error_code);
     }
@@ -181,7 +200,7 @@ static error_t builtin_freadline(runtime_val_t* out_val, runtime_val_t* args) {
     uint16_t buffer_length = 0;
     uint16_t buffer_size = READLINE_BLOCK_SIZE;
     for (;;) {
-        int32_t read = prg32_fs_read(fd, &c, 1);
+        int32_t read = prg32_sd_read(fd, &c, 1);
         if (read < 0) {
             arena_free(buffer);
             return fs_error(read);

@@ -72,8 +72,12 @@ error_t interpreter_update(interpreter_t* interpreter, bool* completed) {
         return SUCCESS();
     }
     uint32_t steps = 0;
-    // TODO: consider putting a timeout for yielding and avoid the watchdog trigger
+    uint32_t start = prg32_ticks_ms();
     while (interpreter->program_counter != NULL && steps < BASIC_MAX_STEPS) {
+        uint32_t delay = prg32_ticks_ms() - start;
+        if (delay > 100) {
+            break;
+        }
         prg32_debug("Executing statement at line %d", interpreter->program_counter->line_number);
         steps++;
         switch (interpreter->program_counter->type) {

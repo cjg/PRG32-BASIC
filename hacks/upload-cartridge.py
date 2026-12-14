@@ -5,7 +5,7 @@ sys.path.append(os.path.expanduser(os.getenv("PRG32_HOME")))
 
 import prg32.prg32
 
-address = "192.168.1.216"
+address = "192.168.1.175"
 slot = "cart0"
 
 cartridge_filename = os.path.join(os.path.expanduser(sys.argv[1]), "basic.prg32")

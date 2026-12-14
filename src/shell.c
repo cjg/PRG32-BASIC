@@ -17,7 +17,7 @@
 static void reset(shell_t* shell) {
     // closing all open files
     for (int8_t i = 0; i < 8; i++) {
-        prg32_fs_close(i);
+        prg32_sd_close(i);
     }
 
     arena_reset();
@@ -67,7 +67,7 @@ static char* next_token(char* s) {
 }
 
 static error_t read_script(char** script, const char* filename) {
-    int8_t fd = prg32_fs_open(filename, "r");
+    int8_t fd = prg32_sd_open(filename, PRG32_SD_READ);
     if (fd < 0) {
         return ERROR_AT_LINE(0, "ERROR OPENING FILE");
     }
@@ -77,8 +77,8 @@ static error_t read_script(char** script, const char* filename) {
         return ERROR_AT_LINE(0, "OUT OF MEMORY");
     }
 
-    int32_t bytes_read = prg32_fs_read(fd, buffer, BASIC_SCRIPT_SIZE);
-    prg32_fs_close(fd);
+    int32_t bytes_read = prg32_sd_read(fd, buffer, BASIC_SCRIPT_SIZE);
+    prg32_sd_close(fd);
     if (bytes_read < 0) {
         arena_free(buffer);
         return ERROR_AT_LINE(0, "ERROR READING FILE");
@@ -105,7 +105,7 @@ void shell_init(shell_t* shell, void (*exit_funct)(int)) {
     input_handler_init(&shell->input_handler);
     shell->prompt.type = EXPR_STR_LITERAL;
     static const char *prompt = "> ";
-    shell->prompt.data.str_val = (string_val_t){.is_literal = true, .ptr = prompt, .len = 2};
+    shell->prompt.data.str_val = (string_val_t){.is_literal = true, .ptr = (char *) prompt, .len = 2};
     shell->command = (symbol_entry_t){.active = true, .name = "", .slot = 0};
     interpreter_init(&shell->interpreter);
     reset(shell);

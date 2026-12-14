@@ -71,7 +71,7 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
         return SUCCESS();
     }
 
-    uint16_t k = prg32_ps2kbd_read_key();
+    uint16_t k = prg32_read_key();
     if (k == 0) {
         // no input read, just yielding
         return SUCCESS();

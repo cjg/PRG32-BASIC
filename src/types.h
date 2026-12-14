@@ -25,7 +25,7 @@ typedef enum { VAL_INT, VAL_REAL, VAL_STR } __attribute__((packed)) val_type_t;
 // or managed by the ping-pong string poo
 //
 typedef struct __attribute__((packed)) {
-    const char* ptr;  // pointer to string character data
+    char* ptr;  // pointer to string character data
     uint16_t len;     // length of the string
     bool is_literal;  // true if ptr references read-only source asset
 } string_val_t;

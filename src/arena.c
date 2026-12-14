@@ -45,7 +45,9 @@ void arena_info(uint32_t* available) {
     size_t occupied = 0;
     Block* block = em_get_first_block(em);
     while (block != NULL) {
-        occupied += get_size(block);
+        if (!((uintptr_t)block->prev & EMIS_FREE_FLAG)) {
+            occupied += get_size(block);
+        }
         occupied += sizeof(Block);
         block = next_block(em, block);
     }
