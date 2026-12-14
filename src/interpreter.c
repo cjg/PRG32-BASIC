@@ -5,11 +5,16 @@
 #include "interpreter.h"
 
 #include <prg32.h>
+#include <stdbool.h>
 #include <string.h>
+#include <time.h>
 
+#include "arena.h"
 #include "console.h"
+#include "error.h"
 #include "expression.h"
 #include "parser.h"
+#include "shell_command.h"
 
 //
 // @brief Stackless AST advance logic using parent pointers.
@@ -41,6 +46,10 @@ static ast_node_t* advance_pc(ast_node_t* cur) {
     return NULL;
 }
 
+static bool is_done(interpreter_t* interpreter) { return interpreter->completed; }
+
+static const char* error_tag(interpreter_t* interpreter) { return "RUNTIME"; }
+
 void interpreter_init(interpreter_t* interpreter) { symbol_table_init(&interpreter->symbol_table); }
 
 error_t interpreter_begin(interpreter_t* interpreter, const char* script, uint32_t script_length) {
@@ -50,11 +59,12 @@ error_t interpreter_begin(interpreter_t* interpreter, const char* script, uint32
     }
     interpreter->program_counter = interpreter->program;
     input_handler_init(&interpreter->input_handler);
+    interpreter->completed = false;
 
     return SUCCESS();
 }
 
-error_t interpreter_update(interpreter_t* interpreter, bool* completed) {
+error_t interpreter_update(interpreter_t* interpreter) {
     bool handling_input = false;
     error_t err = input_handler_update(&interpreter->input_handler, &handling_input);
     if (err.is_error) {
@@ -62,13 +72,13 @@ error_t interpreter_update(interpreter_t* interpreter, bool* completed) {
     }
 
     if (handling_input) {
-        *completed = false;
+        interpreter->completed = false;
         return SUCCESS();
     }
 
-    *completed = interpreter->program_counter == NULL;
+    interpreter->completed = interpreter->program_counter == NULL;
 
-    if (*completed) {
+    if (interpreter->completed) {
         return SUCCESS();
     }
     uint32_t steps = 0;
@@ -212,5 +222,17 @@ error_t interpreter_draw(interpreter_t* interpreter) {
         }
         interpreter->program_counter = advance_pc(interpreter->program_counter);
     }
+    return SUCCESS();
+}
+
+error_t interpreter_new(interpreter_t** out_interpreter) {
+    interpreter_t* interpreter = arena_alloc(sizeof(interpreter_t));
+    if (interpreter == NULL) {
+        return ERROR_AT_LINE(0, "OUT OF MEMORY");
+    }
+    interpreter_init(interpreter);
+    shell_command_init((shell_command_t*)interpreter, (is_done_func)is_done, (draw_func)interpreter_draw,
+                       (update_func)interpreter_update, arena_free, (error_tag_func)error_tag);
+    *out_interpreter = interpreter;
     return SUCCESS();
 }

@@ -6,13 +6,26 @@
 
 #include <prg32.h>
 #include <string.h>
+#include <time.h>
 
 #include "arena.h"
 #include "ast.h"
 #include "console.h"
+#include "dir_command.h"
+#include "error.h"
 #include "interpreter.h"
+#include "shell_command.h"
 
 #define PRG32_MAX_FILENAME_LENGTH 12
+
+typedef struct {
+    bool (*is_done)(struct shell_command* cmd);
+    error_t (*update)(struct shell_command* cmd);
+    error_t (*draw)(struct shell_command* cmd);
+    void (*finalize)(struct shell_command* cmd);
+    const char* error_tag;
+    interpreter_t* interpreter;
+} interpreter_wrapper_t;
 
 static void reset(shell_t* shell) {
     // closing all open files
@@ -22,7 +35,6 @@ static void reset(shell_t* shell) {
 
     arena_reset();
     input_handler_begin(&shell->input_handler, &shell->prompt, 0, 0, &shell->command);
-    shell->running_interpreter = false;
     shell->err = SUCCESS();
 }
 
@@ -98,94 +110,125 @@ static error_t read_script(char** script, const char* filename) {
     return SUCCESS();
 }
 
-static void run_interpreter(shell_t* shell) { shell->running_interpreter = true; }
-
 void shell_init(shell_t* shell, void (*exit_funct)(int)) {
     shell->exit_funct = exit_funct;
     input_handler_init(&shell->input_handler);
     shell->prompt.type = EXPR_STR_LITERAL;
-    static const char *prompt = "> ";
-    shell->prompt.data.str_val = (string_val_t){.is_literal = true, .ptr = (char *) prompt, .len = 2};
+    static const char* prompt = "> ";
+    shell->prompt.data.str_val = (string_val_t){.is_literal = true, .ptr = (char*)prompt, .len = 2};
     shell->command = (symbol_entry_t){.active = true, .name = "", .slot = 0};
-    interpreter_init(&shell->interpreter);
     reset(shell);
 }
 
-void shell_update(shell_t* shell) {
-    if (shell->running_interpreter) {
-        bool done = false;
-        shell->err = interpreter_update(&shell->interpreter, &done);
-        if (shell->err.is_error) {
-            shell->running_interpreter = false;
+static error_t shell_parse_commandline(shell_t* shell, shell_command_t** command) {
+    char* cmd = trim(shell->input_handler.buffer);
+    uint16_t cmd_len = strlen(cmd);
+    if (cmd_len == 0) {
+        reset(shell);
+        *command = NULL;
+        return SUCCESS();
+    }
+
+    prg32_debug("Parsing command |%s| (%d)", cmd, cmd_len);
+
+    if (cmd_len == 3) {
+        prg32_debug("len == 3");
+        if (strncasecmp(cmd, "DIR", 3) == 0) {
+            prg32_debug("is idr");
+            shell_command_t* cmd;
+            error_t err = dir_command_new(&cmd);
+            if (err.is_error) {
+                return err;
+            }
+            *command = cmd;
+            return SUCCESS();
+            // return dir_command_new(command);
         }
-        if (done) {
-            shell->running_interpreter = false;
-            console_print_string("\nDONE\n");
+    }
+
+    if (cmd_len > 4 && strncasecmp(cmd, "RUN ", 4) == 0) {
+        next_token(cmd);
+        const char* filename = next_token(NULL);
+        if (filename == NULL || strlen(filename) == 0) {
+            return ERROR_AT_LINE(0, "FILE NOT PROVIDED");
+        }
+        prg32_debug("RUN filename: |%s|", filename);
+        char* script = NULL;
+        error_t err = read_script(&script, filename);
+        if (err.is_error) {
+            return err;
+        }
+        interpreter_t* interpreter;
+        err = interpreter_new(&interpreter);
+        if (err.is_error) {
+            return err;
+        }
+        err = interpreter_begin(interpreter, script, strlen(script));
+        if (err.is_error) {
+            shell->error_tag = "SYNTAX";
+            interpreter->finalize(interpreter);
+            return err;
+        }
+        *command = (shell_command_t*)interpreter;
+        return SUCCESS();
+    }
+
+    interpreter_t* interpreter;
+    error_t err = interpreter_new(&interpreter);
+    if (err.is_error) {
+        return err;
+    }
+    err = interpreter_begin(interpreter, cmd, cmd_len);
+    if (err.is_error) {
+        shell->error_tag = "SYNTAX";
+        interpreter->finalize(interpreter);
+        return err;
+    }
+    *command = (shell_command_t*)interpreter;
+    return SUCCESS();
+}
+
+void shell_update(shell_t* shell) {
+    if (shell->current_command != NULL) {
+        // run the command if it is set
+        shell->err = shell->current_command->update(shell->current_command);
+        if (shell->err.is_error) {
+            shell->error_tag = shell->current_command->error_tag(shell->current_command);
+            return;
+        }
+        if (shell->current_command->is_done(shell->current_command)) {
+            shell->current_command->finalize(shell->current_command);
+            shell->current_command = NULL;
             reset(shell);
         }
         return;
     }
+
     bool handling_input = false;
     shell->err = input_handler_update(&shell->input_handler, &handling_input);
     if (shell->err.is_error || handling_input) {
         return;
     }
 
-    char* cmd = trim(shell->input_handler.buffer);
-    uint16_t cmd_len = strlen(cmd);
-    if (cmd_len == 0) {
-        reset(shell);
+    shell->err = shell_parse_commandline(shell, &shell->current_command);
+    prg32_debug("Parsed command line, command: %p err: %d", shell->current_command, shell->err);
+    if (shell->err.is_error) {
+        // let shell_update() handle the error
         return;
     }
-
-    if (cmd_len == 4) {
-        if (strncasecmp(cmd, "EXIT", 4) == 0) {
-            shell->exit_funct(0);
-            shell->err = ERROR_AT_LINE(0, "NO EXIT");
-        }
-    } else if (cmd_len > 4 && strncasecmp(cmd, "RUN ", 4) == 0) {
-        next_token(cmd);
-        const char* filename = next_token(NULL);
-        if (filename == NULL || strlen(filename) == 0) {
-            shell->err = ERROR_AT_LINE(0, "FILE NOT PROVIDED");
-            return;
-        }
-        prg32_debug("Filename: |%s|", filename);
-        char* script = NULL;
-        shell->err = read_script(&script, filename);
-        if (shell->err.is_error) {
-            return;
-        }
-        shell->err = interpreter_begin(&shell->interpreter, script, strlen(script));
-        if (shell->err.is_error) {
-            shell->error_tag = "SYNTAX";
-            return;
-        }
-        run_interpreter(shell);
-        return;
-    } else if (cmd_len == 0) {
-        shell->err = ERROR_AT_LINE(0, "NO COMMAND");
-    } else {
-        shell->err = interpreter_begin(&shell->interpreter, cmd, cmd_len);
-        if (shell->err.is_error) {
-            shell->error_tag = "INVALID COMMAND";
-            return;
-        }
-        run_interpreter(shell);
-        return;
+    if (shell->current_command == NULL) {
+        // no valid command but no error ...
+        return reset(shell);
     }
+    prg32_debug("We have a command to run: %p", shell->current_command);
 }
 
 void shell_draw(shell_t* shell) {
-    if (shell->running_interpreter) {
-        shell->err = interpreter_draw(&shell->interpreter);
+    if (shell->current_command != NULL) {
+        // run the command if it is set
+        shell->err = shell->current_command->draw(shell->current_command);
         if (shell->err.is_error) {
-            console_print_string("\n!! RUNTIME ERROR LINE ");
-            console_print_int(shell->err.line_number);
-            console_print_string(": ");
-            console_print_string(shell->err.message);
-            console_print_string(" !!\n");
-            reset(shell);
+            shell->error_tag = shell->current_command->error_tag(shell->current_command);
         }
         return;
     }

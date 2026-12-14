@@ -17,4 +17,6 @@
 #include "expression.c"
 #include "input_handler.c"
 #include "interpreter.c"
+#include "shell_command.c"
+#include "dir_command.c"
 #include "shell.c"
