@@ -56,12 +56,8 @@ static char* next_token(char* s) {
     static char* ptr = NULL;
     if (s != NULL) {
         ptr = s;
-        prg32_debug("next_token() start: |%s|", ptr);
-    } else {
-        prg32_debug("next_token() remaining: |%s|", ptr);
     }
     ptr = trim(ptr);
-    prg32_debug("next_token() without spaces: |%s|", ptr);
     if (*ptr == '\0') {
         // no more tokens
         return NULL;
@@ -74,7 +70,6 @@ static char* next_token(char* s) {
         *ptr = '\0';
         ptr++;
     }
-    prg32_debug("next_token() token: |%s|", token);
     return token;
 }
 
@@ -129,12 +124,8 @@ static error_t shell_parse_commandline(shell_t* shell, shell_command_t** command
         return SUCCESS();
     }
 
-    prg32_debug("Parsing command |%s| (%d)", cmd, cmd_len);
-
     if (cmd_len == 3) {
-        prg32_debug("len == 3");
         if (strncasecmp(cmd, "DIR", 3) == 0) {
-            prg32_debug("is idr");
             shell_command_t* cmd;
             error_t err = dir_command_new(&cmd);
             if (err.is_error) {
@@ -152,7 +143,6 @@ static error_t shell_parse_commandline(shell_t* shell, shell_command_t** command
         if (filename == NULL || strlen(filename) == 0) {
             return ERROR_AT_LINE(0, "FILE NOT PROVIDED");
         }
-        prg32_debug("RUN filename: |%s|", filename);
         char* script = NULL;
         error_t err = read_script(&script, filename);
         if (err.is_error) {
@@ -211,7 +201,6 @@ void shell_update(shell_t* shell) {
     }
 
     shell->err = shell_parse_commandline(shell, &shell->current_command);
-    prg32_debug("Parsed command line, command: %p err: %d", shell->current_command, shell->err);
     if (shell->err.is_error) {
         // let shell_update() handle the error
         return;
@@ -220,7 +209,6 @@ void shell_update(shell_t* shell) {
         // no valid command but no error ...
         return reset(shell);
     }
-    prg32_debug("We have a command to run: %p", shell->current_command);
 }
 
 void shell_draw(shell_t* shell) {

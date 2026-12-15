@@ -20,6 +20,7 @@ typedef struct interpreter {
     ast_node_t* program;
     ast_node_t* program_counter;
     bool completed;
+    uint32_t start_time;
 } interpreter_t;
 
 error_t interpreter_new(interpreter_t** out_interpreter);

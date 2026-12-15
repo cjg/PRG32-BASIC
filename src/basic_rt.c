@@ -14,13 +14,6 @@ static shell_t shell;
 static void exit_funct(int r) {}
 
 void basic_init() {
-    int fd = prg32_sd_open("hello.bas", PRG32_SD_WRITE);
-    if (fd < 0) {
-        prg32_debug("Error opening file: %d", fd);
-    } else {
-        prg32_sd_write(fd, "PRINT \"HELLO WORLD\"\n", 21);
-        prg32_sd_close(fd);
-    }
     arena_init();
     shell_init(&shell, exit_funct);
 }

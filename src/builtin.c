@@ -131,6 +131,7 @@ static error_t fs_error(int error_code) {
         case PRG32_SD_ERR_INVALID:
             return ERROR_AT_LINE(0, "INVALID FILE I/O OP");
     }
+    return ERROR_AT_LINE(0, "I/O");
 }
 
 static error_t builtin_fopen(runtime_val_t* out_val, runtime_val_t* args) {

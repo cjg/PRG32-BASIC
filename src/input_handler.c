@@ -77,8 +77,6 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
         return SUCCESS();
     }
 
-    prg32_debug("k = 0x%x", k);
-
     if (k == 0xa || k == 0xd) {
         // completed the input
         char* s = arena_alloc(handler->length + 1);
@@ -92,7 +90,6 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
         handler->symbols[handler->var_slot].val.data.str_val =
                 (string_val_t){.ptr = s, .len = handler->length, .is_literal = false};
         handler->finished = true;
-        prg32_debug("Input finished");
         return SUCCESS();
     }
 
@@ -119,13 +116,10 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
 }
 
 bool input_handler_draw(input_handler_t* handler) {
-    // DEBUG("input_handler_draw() started? %d finished? %d", handler->started,
-    // handler->finished);
     if (!handler->started) {
         return false;
     }
     if (handler->finished) {
-        prg32_debug("Finished");
         console_print_nl();
         handler->started = false;
         return false;
