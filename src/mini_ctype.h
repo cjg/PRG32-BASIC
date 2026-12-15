@@ -35,4 +35,9 @@
 #endif
 #define isprint(c) ((unsigned char)(c) >= 0x20u && (unsigned char)(c) <= 0x7Eu)
 
+#ifdef toupper
+#under toupper
+#endif
+#define toupper(c) ((c) >= 'a' && (c) <= 'z' ? (c) - 32 : (c))
+
 #endif  // PRG32_BASIC_MINI_CTYPE_H

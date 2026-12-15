@@ -12,6 +12,7 @@
 #include "ast.h"
 #include "console.h"
 #include "dir_command.h"
+#include "editor.h"
 #include "error.h"
 #include "interpreter.h"
 #include "shell_command.h"
@@ -32,6 +33,9 @@ static void reset(shell_t* shell) {
     for (int8_t i = 0; i < 8; i++) {
         prg32_sd_close(i);
     }
+
+    prg32_band_set_mode(0, PRG32_BAND_MODE_GAME);
+    prg32_band_set_mode(1, PRG32_BAND_MODE_DEBUG);
 
     arena_reset();
     input_handler_begin(&shell->input_handler, &shell->prompt, 0, 0, &shell->command);
@@ -161,6 +165,15 @@ static error_t shell_parse_commandline(shell_t* shell, shell_command_t** command
         }
         *command = (shell_command_t*)interpreter;
         return SUCCESS();
+    }
+
+    if (cmd_len > 6 && strncasecmp(cmd, "EDIT ", 5) == 0) {
+        next_token(cmd);
+        const char* filename = next_token(NULL);
+        if (filename == NULL || strlen(filename) == 0) {
+            return ERROR_AT_LINE(0, "FILE NOT PROVIDED");
+        }
+        return editor_new(command, filename);
     }
 
     interpreter_t* interpreter;

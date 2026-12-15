@@ -109,31 +109,6 @@ static error_t execute_val(runtime_val_t* out_val, runtime_val_t* args) {
     return SUCCESS();
 }
 
-static error_t fs_error(int error_code) {
-    if (error_code >= 0) {
-        return SUCCESS();
-    }
-    switch (error_code) {
-        case PRG32_SD_ERR_UNAVAILABLE:
-            return ERROR_AT_LINE(0, "NO SD CARD");
-        case PRG32_SD_ERR_NAME:
-            return ERROR_AT_LINE(0, "INVALID FILE NAME");
-        case PRG32_SD_ERR_NOT_FOUND:
-            return ERROR_AT_LINE(0, "FILE NOT FOUND");
-        case PRG32_SD_ERR_HANDLE:
-            return ERROR_AT_LINE(0, "INVALID FILE HANDLE");
-        case PRG32_SD_ERR_TOO_MANY:
-            return ERROR_AT_LINE(0, "TOO MANY OPEN FILES");
-        case PRG32_SD_ERR_IO:
-            return ERROR_AT_LINE(0, "I/O ERROR");
-        case PRG32_SD_ERR_FULL:
-            return ERROR_AT_LINE(0, "SD CARD FULL");
-        case PRG32_SD_ERR_INVALID:
-            return ERROR_AT_LINE(0, "INVALID FILE I/O OP");
-    }
-    return ERROR_AT_LINE(0, "I/O");
-}
-
 static error_t builtin_fopen(runtime_val_t* out_val, runtime_val_t* args) {
     out_val->type = VAL_INT;
     if (args[0].type != VAL_STR) {

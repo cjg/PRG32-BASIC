@@ -7,6 +7,7 @@
 #include "stdlib.c"
 #include "compiler_builtins.c"
 #include "arena.c"
+#include "constants.c"
 #include "fp.c"
 #include "builtin.c"
 #include "basic_rt.c"
@@ -19,4 +20,5 @@
 #include "interpreter.c"
 #include "shell_command.c"
 #include "dir_command.c"
+#include "editor.c"
 #include "shell.c"

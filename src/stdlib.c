@@ -2,6 +2,7 @@
 // Created by Giuseppe Coviello on 11/18/26.
 //
 
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -98,4 +99,27 @@ int atoi(const char* str) {
     }
 
     return sign * result;
+}
+
+void* memmove(void* dest, const void* src, size_t n) {
+    uint8_t* d = (uint8_t*)dest;
+    const uint8_t* s = (const uint8_t*)src;
+
+    if (n == 0 || d == s) {
+        return dest;
+    }
+
+    if (d < s) {
+        /* Forward copy: safe when destination starts before source */
+        for (size_t i = 0; i < n; i++) {
+            d[i] = s[i];
+        }
+    } else {
+        /* Backward copy: prevents overwriting unread source bytes on overlap */
+        for (size_t i = n; i > 0; i--) {
+            d[i - 1] = s[i - 1];
+        }
+    }
+
+    return dest;
 }

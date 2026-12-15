@@ -72,10 +72,12 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
     }
 
     uint16_t k = prg32_read_key();
-    if (k == 0) {
-        // no input read, just yielding
+    if (k == 0 || k & PRG32_KEY_MOD_CTRL || k & PRG32_KEY_MOD_ALT) {
+        // no input read, or input with modifiers, just yielding
         return SUCCESS();
     }
+
+    prg32_debug("Read key 0x%x", k);
 
     if (k == 0xa || k == 0xd) {
         // completed the input
