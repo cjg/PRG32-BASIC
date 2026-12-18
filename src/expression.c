@@ -285,6 +285,9 @@ static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
     if (k == 0) {
         out_val->type = VAL_STR;
         out_val->data.str_val = arena_strdup("");
+        if (out_val->data.str_val == NULL) {
+            return ERROR(expr, "OUT OF MEMORY");
+        }
         return SUCCESS();
     }
 

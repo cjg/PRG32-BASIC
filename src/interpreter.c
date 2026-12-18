@@ -19,6 +19,7 @@
 #include "expression.h"
 #include "parser.h"
 #include "shell_command.h"
+#include "strconv.h"
 #include "types.h"
 
 //
@@ -69,6 +70,18 @@ error_t interpreter_begin(interpreter_t* interpreter, const char* script, uint32
 }
 
 error_t interpreter_update(interpreter_t* interpreter) {
+    static uint32_t latest_report = 0;
+    uint32_t available = 0;
+    arena_info(&available);
+    char log[41] = "MEM FREE ";
+    uint32_to_string(log + 9, 12, available);
+    prg32_band_log(log);
+    uint32_t now = prg32_ticks_ms();
+    if (now - latest_report >= 3000) {
+        prg32_debug(log);
+        latest_report = now;
+    }
+
     bool handling_input = false;
     error_t err = input_handler_update(&interpreter->input_handler, &handling_input);
     if (err.is_error) {
@@ -193,14 +206,17 @@ error_t interpreter_update(interpreter_t* interpreter) {
                 }
                 break;
             }
-            case NODE_EVAL:
+            case NODE_EVAL: {
                 runtime_val_t out_val;
                 error_t err = eval_expression(interpreter->program_counter->data.eval.expr, &out_val,
                                               interpreter->symbol_table.symbols);
                 if (err.is_error) {
                     return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
                 }
-                break;
+                if (out_val.type == VAL_STR) {
+                    arena_free(out_val.data.str_val);
+                }
+            } break;
             default:
                 return ERROR_AT_LINE(interpreter->program_counter->line_number, "UNKNOWN STATEMENT");
         }

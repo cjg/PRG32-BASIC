@@ -236,7 +236,7 @@ void libprg32_draw() {
 }
 
 static void set_pixel(int x, int y, uint16_t color) {
-    if ((unsigned)x < FB_W && (unsigned)y < VIEW_H) {
+    if ((unsigned)x < FB_W && (unsigned)y < FB_H) {
         fb[y * FB_W + x] = color;
     }
 }
