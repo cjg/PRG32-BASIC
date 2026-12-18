@@ -4,7 +4,9 @@
 
 #include "symbol_table.h"
 
+#include <stdbool.h>
 #include <string.h>
+#include "prg32.h"
 
 void symbol_table_init(symbol_table_t* table) {
     table->symbol_count = 0;
@@ -13,6 +15,20 @@ void symbol_table_init(symbol_table_t* table) {
         table->symbols[i].slot = 0;
         table->symbols[i].active = false;
     }
+}
+
+bool symbol_exists(symbol_table_t* symbol_table, const char* name, size_t len) {
+    if (len > BASIC_MAX_VAR_NAME_LEN) {
+        return false;
+    }
+
+    for (uint8_t i = 0; i < symbol_table->symbol_count; i++) {
+        if (strncasecmp(symbol_table->symbols[i].name, name, len) == 0 && symbol_table->symbols[i].name[len] == '\0') {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 error_t symbol_table_get_or_create(uint8_t* out_slot, symbol_table_t* symbol_table, const char* name, size_t len) {

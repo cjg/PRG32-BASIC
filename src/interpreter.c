@@ -8,7 +8,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
-#include <time.h>
+#include <unistd.h>
 
 #include "arena.h"
 #include "console.h"
@@ -16,6 +16,7 @@
 #include "expression.h"
 #include "parser.h"
 #include "shell_command.h"
+#include "types.h"
 
 //
 // @brief Stackless AST advance logic using parent pointers.
@@ -96,13 +97,47 @@ error_t interpreter_update(interpreter_t* interpreter) {
                 // handle in draw
                 return SUCCESS();
             case NODE_ASSIGN: {
+                bool is_array = interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
+                                        .val.type == VAL_ARRAY;
+                if (is_array) {
+                    if (interpreter->program_counter->data.assign.index == NULL) {
+                        return ERROR_AT_LINE(interpreter->program_counter->line_number, "ASSIGNING SCALAR TO ARRAY");
+                    }
+                } else if (interpreter->program_counter->data.assign.index != NULL) {
+                    return ERROR_AT_LINE(interpreter->program_counter->line_number, "NOT AN ARRAY");
+                }
+
+                runtime_val_t index;
+                if (interpreter->program_counter->data.assign.index != NULL) {
+                    error_t err = eval_expression(interpreter->program_counter->data.assign.index, &index,
+                                                  interpreter->symbol_table.symbols);
+                    if (err.is_error) {
+                        return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
+                    }
+
+                    if (index.type != VAL_INT) {
+                        return ERROR_AT_LINE(interpreter->program_counter->line_number, "INVALID TYPE FOR INDEX");
+                    }
+                }
+
                 runtime_val_t val;
                 error_t err = eval_expression(interpreter->program_counter->data.assign.expr, &val,
                                               interpreter->symbol_table.symbols);
                 if (err.is_error) {
+                    prg32_debug("Error evaluating expression: %s", err.message);
                     return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
                 }
-                interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot].val = val;
+                if (is_array) {
+                    if (index.data.int_val >=
+                        interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
+                                .val.data.array_val.size) {
+                        return ERROR_AT_LINE(interpreter->program_counter->line_number, "INDEX OUT OF BOUND");
+                    }
+                    interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
+                            .val.data.array_val.items[index.data.int_val] = val;
+                } else {
+                    interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot].val = val;
+                }
             } break;
             case NODE_WHILE: {
                 runtime_val_t cond;

@@ -19,14 +19,17 @@ set(SOURCE_FILES
         src/lexer.c
         src/parser.c
         src/symbol_table.c
-        src/stdlib.c
         src/expression.c
         src/console.c
         src/builtin.c
         src/fp.c
         src/input_handler.c
         src/shell.c
+        src/shell_command.c
+        src/dir_command.c
+        src/editor.c
         src/interpreter.c
+        src/constants.c
         src/qnum.h
         src/easy_memory.h)
 

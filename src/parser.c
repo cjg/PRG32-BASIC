@@ -6,13 +6,18 @@
 
 #include <assert.h>
 #include <prg32.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "arena.h"
 #include "ast.h"
+#include "error.h"
 #include "fp.h"
 #include "lexer.h"
+#include "symbol_table.h"
+#include "types.h"
 
 // parser context tracking lexer state and lookahead token
 typedef struct {
@@ -35,6 +40,7 @@ typedef enum {
 } precedence_t;
 
 static error_t parse_call(parser_ctx_t* parser, expr_node_t** node, token_t ident);
+static error_t parse_array_deref(parser_ctx_t* parser, expr_node_t** node, token_t ident);
 
 static error_t parse_expression(parser_ctx_t* parser, expr_node_t** expr);
 
@@ -180,6 +186,11 @@ static error_t parse_prefix(parser_ctx_t* parser, expr_node_t** node) {
 
     if (tok.type == TOKEN_IDENTIFIER) {
         if (parser->peek_token.type == TOKEN_LPAREN) {
+            if (symbol_exists(parser->symbol_table, parser->current.start, parser->current.length)) {
+                // array dereference
+                parser_advance(parser);
+                return parse_array_deref(parser, node, tok);
+            }
             // function call
             parser_advance(parser);
             return parse_call(parser, node, tok);
@@ -243,6 +254,40 @@ static error_t parse_expression(parser_ctx_t* parser, expr_node_t** expr) {
     return parse_expression_bp(parser, expr, PREC_NONE);
 }
 
+static error_t parse_array_deref(parser_ctx_t* parser, expr_node_t** deref, token_t ident) {
+    // Consume '('
+    parser_advance(parser);
+
+    // error if no index
+    if (parser->current.type == TOKEN_RPAREN) {
+        return ERROR_AT_LINE(parser->current.line, "NO INDEX");
+    }
+
+    uint8_t var_slot;
+    error_t err = symbol_table_get_or_create(&var_slot, parser->symbol_table, ident.start, ident.length);
+    if (err.is_error) {
+        return ERROR_AT_LINE(ident.line, err.message);
+    }
+
+    expr_node_t* index;
+    err = parse_expression(parser, &index);
+    if (err.is_error) {
+        return err;
+    }
+
+    if (!parser_match(parser, TOKEN_RPAREN)) {
+        return ERROR_AT_LINE(parser->current.line, "EXPECTED )");
+    }
+
+    *deref = alloc_expr_node(parser, EXPR_ARRAY_DEREF, ident.line);
+    if (!deref) {
+        return ERROR_AT_LINE(parser->current.line, "OUT OF MEMORY");
+    }
+    (*deref)->data.deref.var_slot = var_slot;
+    (*deref)->data.deref.index = index;
+    return SUCCESS();
+}
+
 static error_t parse_call(parser_ctx_t* parser, expr_node_t** call, token_t ident) {
     // Consume '('
     parser_advance(parser);
@@ -265,7 +310,7 @@ static error_t parse_call(parser_ctx_t* parser, expr_node_t** call, token_t iden
         args.next = NULL;
         expr_node_t* curr = &args;
         (*call)->data.call.arg_count = 0;
-        
+
         do {
             expr_node_t* arg;
             error_t err = parse_expression(parser, &arg);
@@ -393,6 +438,7 @@ static error_t parse_if_statement(ast_node_t* node, parser_ctx_t* parser) {
 // @brief Parses an individual statement node.
 //
 static error_t parse_statement(ast_node_t** node, parser_ctx_t* parser, ast_node_t* parent) {
+parse_statement_next:
     // skip newlines
     while (parser->current.type == TOKEN_NEWLINE) {
         parser_advance(parser);
@@ -420,6 +466,7 @@ static error_t parse_statement(ast_node_t** node, parser_ctx_t* parser, ast_node
         if (parser->current.type == TOKEN_ASSIGN) {
             parser_advance(parser);
             (*node)->type = NODE_ASSIGN;
+            (*node)->data.assign.index = NULL;
             error_t err = symbol_table_get_or_create(&(*node)->data.assign.var_slot, parser->symbol_table,
                                                      id_token.start, id_token.length);
             if (err.is_error) {
@@ -428,6 +475,47 @@ static error_t parse_statement(ast_node_t** node, parser_ctx_t* parser, ast_node
             }
             return parse_expression(parser, &(*node)->data.assign.expr);
         }
+    }
+
+    // assignment: var(expr) = expr
+    // first we check IDENT LPAREN and existence if IDENT
+    if (parser->current.type == TOKEN_IDENTIFIER && parser->peek_token.type == TOKEN_LPAREN &&
+        symbol_exists(parser->symbol_table, parser->current.start, parser->current.length)) {
+        uint8_t var_slot;
+        error_t err = symbol_table_get_or_create(&var_slot, parser->symbol_table, parser->current.start,
+                                                 parser->current.length);
+        if (err.is_error) {
+            return err;
+        }
+        parser_advance(parser);
+
+        parser_advance(parser);  // LPAREN
+
+        expr_node_t* index;
+        err = parse_expression(parser, &index);
+        if (err.is_error) {
+            return err;
+        }
+
+        if (!parser_match(parser, TOKEN_RPAREN)) {
+            return ERROR_AT_LINE(parser->current.line, "EXPECTED )");
+        }
+
+        if (!parser_match(parser, TOKEN_ASSIGN)) {
+            return ERROR_AT_LINE(parser->current.line, "EXPECTED =");
+        }
+
+        expr_node_t* expr;
+        err = parse_expression(parser, &expr);
+        if (err.is_error) {
+            return err;
+        }
+
+        (*node)->type = NODE_ASSIGN;
+        (*node)->data.assign.var_slot = var_slot;
+        (*node)->data.assign.index = index;
+        (*node)->data.assign.expr = expr;
+        return SUCCESS();
     }
 
     // PRINT statement
@@ -555,6 +643,68 @@ static error_t parse_statement(ast_node_t** node, parser_ctx_t* parser, ast_node
         (*node)->data.eval.expr = call_expr;
         return SUCCESS();
     }
+
+    // array initialization, expected: DIM x(2) <-> TOKEN_KW_DIM TOKEN_IDENT TOKEN_LPAREN TOKEN_INT_LITERAL TOKEN_RPAREN
+
+    if (parser->current.type == TOKEN_KW_DIM) {
+        parser_advance(parser);
+        // after DIM there should be an identifier
+        if (parser->current.type != TOKEN_IDENTIFIER) {
+            return ERROR_AT_LINE(parser->current.line, "EXPECTED IDENTIFIER");
+        }
+
+        // variable name
+        if (symbol_exists(parser->symbol_table, parser->current.start, parser->current.length)) {
+            return ERROR_AT_LINE(parser->current.line, "VARIABLE ALREADY DEFINED");
+        }
+        uint8_t var_slot;
+        error_t err = symbol_table_get_or_create(&var_slot, parser->symbol_table, parser->current.start,
+                                                 parser->current.length);
+        if (err.is_error) {
+            return err;
+        }
+        parser_advance(parser);
+
+        if (!parser_match(parser, TOKEN_LPAREN)) {
+            return ERROR_AT_LINE(parser->current.line, "EXPECTED (");
+        }
+
+        // size, for now we accept only int literals
+        if (parser->current.type != TOKEN_INT_LITERAL) {
+            return ERROR_AT_LINE(parser->current.line, "EXPECTED ARRAY SIZE");
+        }
+
+        int size = atoi(parser->current.start);
+        if (size <= 0) {
+            return ERROR_AT_LINE(parser->current.line, "ARRAY LENGTH LESS THAN 0");
+        }
+        parser_advance(parser);
+
+        if (!parser_match(parser, TOKEN_RPAREN)) {
+            return ERROR_AT_LINE(parser->current.line, "EXPECTED )");
+        }
+
+        parser->symbol_table->symbols[var_slot].val.type = VAL_ARRAY;
+        runtime_val_t* val = &parser->symbol_table->symbols[var_slot].val;
+        val->type = VAL_ARRAY;
+
+        // initializing the array here ... at some point i will add a function
+        val->data.array_val.size = size;
+        val->data.array_val.items = arena_alloc(sizeof(runtime_val_t) * size);
+        if (val->data.array_val.items == NULL) {
+            return ERROR_AT_LINE(parser->current.line, "OUT OF MEMORY");
+        }
+
+        for (int i = 0; i < size; i++) {
+            val->data.array_val.items[i].type = VAL_INT;
+            val->data.array_val.items[i].data.int_val = 0;
+        }
+
+        // we just move to next statement since DIM is handled at parsing time
+        goto parse_statement_next;
+    }
+
+    prg32_debug("Unexpected token, type: %d", parser->current.type);
 
     return ERROR_AT_LINE(parser->current.line, "UNEXPECTED TOKEN");
 }

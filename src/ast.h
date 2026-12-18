@@ -15,7 +15,15 @@
 //
 // Statement type classifications
 //
-typedef enum { NODE_ASSIGN = 0, NODE_CLS, NODE_PRINT, NODE_WHILE, NODE_IF, NODE_INPUT, NODE_EVAL } __attribute__ ((__packed__)) statement_type_t;
+typedef enum {
+    NODE_ASSIGN = 0,
+    NODE_CLS,
+    NODE_PRINT,
+    NODE_WHILE,
+    NODE_IF,
+    NODE_INPUT,
+    NODE_EVAL
+} __attribute__((__packed__)) statement_type_t;
 
 //
 // Expression type classification
@@ -28,8 +36,9 @@ typedef enum {
     EXPR_BINARY,
     EXPR_UNARY,
     EXPR_CALL,
-    EXPR_INKEY
-} __attribute__ ((__packed__)) expression_type_t;
+    EXPR_INKEY,
+    EXPR_ARRAY_DEREF
+} __attribute__((__packed__)) expression_type_t;
 
 //
 // Expression AST node structure
@@ -58,6 +67,10 @@ typedef struct __attribute__((packed)) expr_node {
             struct expr_node* args;
             uint8_t arg_count;
         } call;
+        struct {
+            uint8_t var_slot;
+            struct expr_node *index;
+        } deref;
     } data;
 } expr_node_t;
 
@@ -75,6 +88,8 @@ struct ast_node {
         struct {
             uint8_t var_slot;
             expr_node_t* expr;
+            // index is used when the variable is an array x(i) =
+            expr_node_t* index;
         } assign;
         struct {
             expr_node_t* expr;

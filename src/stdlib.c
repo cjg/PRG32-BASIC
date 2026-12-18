@@ -24,6 +24,7 @@ void* memset(void* dest, int c, size_t n) {
         *d++ = c;
         i++;
     }
+    return dest;
 }
 
 size_t strlen(const char* s) {

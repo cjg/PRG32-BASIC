@@ -4,7 +4,9 @@
 
 #include <poll.h>
 #include <prg32.h>
+#include <stdarg.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <termios.h>
@@ -45,7 +47,7 @@ uint32_t prg32_ticks_ms() {
     return (int32_t)((uint64_t)ts.tv_sec * 1000ULL + (uint64_t)ts.tv_nsec / 1000000ULL);
 }
 
-uint16_t prg32_ps2kbd_read_key() {
+uint16_t prg32_read_key() {
     init_keyboard();
 
     struct pollfd pfd = {.fd = STDIN_FILENO, .events = POLLIN, .revents = 0};
@@ -66,7 +68,7 @@ uint16_t prg32_ps2kbd_read_key() {
 
 static FILE* open_files[max_fds] = {NULL};
 
-int8_t prg32_fs_open(const char* filename, const char* mode) {
+int prg32_sd_open(const char* name, uint32_t mode) {
     int8_t fd = -1;
     for (int8_t i = 0; i < max_fds; i++) {
         if (open_files[i] == NULL) {
@@ -74,41 +76,55 @@ int8_t prg32_fs_open(const char* filename, const char* mode) {
         }
     }
     if (fd == max_fds) {
-        return PRG32_FS_ERR_TOO_MANY_OPENFILES;
+        return PRG32_SD_ERR_TOO_MANY;
     }
-    open_files[fd] = fopen(filename, mode);
+    char fopen_mode[4] = {0};
+    char* ptr = fopen_mode;
+    if (mode & PRG32_SD_APPEND) {
+        *ptr = 'a';
+        ptr++;
+    }
+    if (mode & PRG32_SD_READ) {
+        *ptr = 'r';
+        ptr++;
+    }
+    if (mode & PRG32_SD_WRITE) {
+        *ptr = 'w';
+        ptr++;
+    }
+    open_files[fd] = fopen(name, fopen_mode);
     if (open_files[fd] == NULL) {
-        return PRG32_FS_ERR_FILE_NOT_FOUND;
+        return PRG32_SD_ERR_NOT_FOUND;
     }
     return fd;
 }
 
-int32_t prg32_fs_read(int8_t fd, void* buf, uint16_t count) {
+int prg32_sd_read(int fd, void* buf, uint32_t count) {
     if (open_files[fd] == NULL) {
-        return PRG32_FS_ERR_INVALID_FILE;
+        return PRG32_SD_ERR_HANDLE;
     }
     return fread(buf, count, 1, open_files[fd]);
 }
 
-int32_t prg32_fs_write(int8_t fd, const void* buf, uint16_t count) {
+int32_t prg32_sd_write(int fd, const void* buf, uint32_t count) {
     if (open_files[fd] == NULL) {
-        return PRG32_FS_ERR_INVALID_FILE;
+        return PRG32_SD_ERR_HANDLE;
     }
     return fwrite(buf, count, 1, open_files[fd]);
 }
 
-prg32_fs_error_t prg32_fs_close(int8_t fd) {
+int prg32_sd_close(int fd) {
     if (open_files[fd] == NULL) {
-        return PRG32_FS_ERR_INVALID_FILE;
+        return PRG32_SD_ERR_HANDLE;
     }
     fclose(open_files[fd]);
     open_files[fd] = NULL;
-    return PRG32_FS_OK;
+    return 0;
 }
 
-prg32_fs_error_t prg32_fs_eof(int8_t fd) {
+int prg32_sd_eof(int fd) {
     if (open_files[fd] == NULL) {
-        return PRG32_FS_ERR_INVALID_FILE;
+        return PRG32_SD_ERR_HANDLE;
     }
     return feof(open_files[fd]);
 }
@@ -121,5 +137,30 @@ void prg32_console_clear() {
     }
 }
 
-void prg32_debug(const char *format, ...) {
+void prg32_debug(const char* format, ...) {
+    va_list ap;
+    va_start(ap, format);
+    vfprintf(stderr, format, ap);
+    fprintf(stderr, "\n");
+    va_end(ap);
+}
+
+void prg32_band_set_mode(uint8_t band, prg32_band_mode_t mode) {}
+
+void prg32_band_set_colors(uint8_t band, uint16_t fg, uint16_t bg) {}
+
+void prg32_band_set_text(uint8_t band, const char* text) {}
+
+void prg32_gfx_clear(uint16_t color) {}
+
+void prg32_gfx_text8(int x, int y, const char* s, uint16_t fg, uint16_t bg) {}
+
+void prg32_gfx_rect(int x, int y, int w, int h, uint16_t color) {}
+
+uint32_t prg32_input_read() {
+    return 0;
+}
+
+int prg32_sd_list(uint32_t index, char *name, uint32_t capacity) {
+    return 0;
 }

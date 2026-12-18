@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "arena.h"
 #include "basic_rt.h"
@@ -8,6 +9,8 @@
 #include "shell.h"
 
 int main(int argc, char** argv) {
+    srand(time(NULL));
+
     arena_init();
 
     if (argc == 1) {
@@ -41,24 +44,29 @@ int main(int argc, char** argv) {
     fread(script, 1, file_size, f);
     fclose(f);
     printf("SCRIPT:\n%s\n", script);
-    interpreter_t interpreter;
-    interpreter_init(&interpreter);
-    error_t err = interpreter_begin(&interpreter, script, file_size);
+    interpreter_t* interpreter;
+    error_t err = interpreter_new(&interpreter);
+    if (err.is_error) {
+        fprintf(stderr, "ERROR INITIALIZING INTERPRETER: %s\n", err.message);
+        exit(1);
+    }
+    err = interpreter_begin(interpreter, script, file_size);
     if (err.is_error) {
         fprintf(stderr, "SYNTAX ERROR AT LINE %u: %s\n", err.line_number, err.message);
         exit(1);
     }
+    printf("PARSED\n");
     for (;;) {
         bool done = false;
-        error_t err = interpreter_update(&interpreter, &done);
+        error_t err = interpreter_update(interpreter);
         if (err.is_error) {
             fprintf(stderr, "RUNTIME ERROR AT LINE %u: %s\n", err.line_number, err.message);
             exit(1);
         }
-        if (done) {
+        if (interpreter->is_done(interpreter)) {
             exit(0);
         }
-        err = interpreter_draw(&interpreter);
+        err = interpreter_draw(interpreter);
         if (err.is_error) {
             fprintf(stderr, "RUNTIME ERROR AT LINE %u: %s\n", err.line_number, err.message);
             exit(1);

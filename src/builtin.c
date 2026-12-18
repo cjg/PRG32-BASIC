@@ -11,6 +11,7 @@
 #include <time.h>
 
 #include "arena.h"
+#include "constants.h"
 #include "error.h"
 #include "fp.h"
 
@@ -43,7 +44,6 @@ static error_t execute_rnd(runtime_val_t* out_val, runtime_val_t* args) {
     out_val->type = VAL_REAL;
 
 #ifdef PRG32_BASIC_DEBUG
-    srand(time(NULL));
     int r = rand();
     out_val->data.real_val = float_to_qnum((double)r / RAND_MAX);
 #else

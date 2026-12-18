@@ -27,6 +27,8 @@ typedef struct {
 
 void symbol_table_init(symbol_table_t* table);
 
+bool symbol_exists(symbol_table_t *symbol_table, const char *name, size_t len);
+
 //
 // @brief Resolves or creates a variable symbol mapping.
 //

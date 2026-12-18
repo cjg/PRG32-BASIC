@@ -196,6 +196,7 @@ void shell_update(shell_t* shell) {
         // run the command if it is set
         shell->err = shell->current_command->update(shell->current_command);
         if (shell->err.is_error) {
+            prg32_debug("IS ERROR");
             shell->error_tag = shell->current_command->error_tag(shell->current_command);
             return;
         }

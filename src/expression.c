@@ -12,8 +12,11 @@
 #include "arena.h"
 #include "ast.h"
 #include "builtin.h"
+#include "error.h"
 #include "lexer.h"
 #include "mini_ctype.h"
+#include "symbol_table.h"
+#include "types.h"
 
 //
 // Evaluate a logical AND / OR expression with short-circuiting
@@ -71,6 +74,7 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
         uint16_t total_len = left.data.str_val.len + right.data.str_val.len + 1;
         char* p = arena_alloc(total_len);
         if (!p) {
+            prg32_debug("out of memory concatenating strings");
             return RUNTIME_ERR(expr, "OUT OF MEMORY");
         }
         /* Safe concatenation into pool buffer */
@@ -307,6 +311,25 @@ static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
     return SUCCESS();
 }
 
+static error_t eval_array_deref(expr_node_t *expr, runtime_val_t* out_val, symbol_entry_t *symbols) {
+    if (symbols[expr->data.deref.var_slot].val.type != VAL_ARRAY) {
+        return ERROR_AT_LINE(expr->line_number, "NOT AN ARRAY");
+    }
+    runtime_val_t index;
+    error_t err = eval_expression(expr->data.deref.index, &index, symbols);
+    if (err.is_error) {
+        return err;
+    }
+    if (index.type != VAL_INT) {
+        return ERROR_AT_LINE(expr->line_number, "INVALID TYPE FOR INDEX");
+    }
+    if (index.data.int_val >= symbols[expr->data.deref.var_slot].val.data.array_val.size) {
+        return ERROR_AT_LINE(expr->line_number, "INDEX OUT OF BOUND");
+    }
+    *out_val = symbols[expr->data.deref.var_slot].val.data.array_val.items[index.data.int_val];
+    return SUCCESS();
+}
+
 error_t eval_expression(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
     assert(expr != NULL);
 
@@ -341,6 +364,9 @@ error_t eval_expression(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_
 
         case EXPR_INKEY:
             return eval_inkey(expr, out_val, symbols);
+
+        case EXPR_ARRAY_DEREF:
+            return eval_array_deref(expr, out_val, symbols);
 
         default:
             return (error_t){true, expr->line_number, "UNEXPECTED EXPRESSION"};
