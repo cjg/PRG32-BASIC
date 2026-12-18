@@ -12,6 +12,7 @@
 
 #include "arena.h"
 #include "ast.h"
+#include "basic_rt.h"
 #include "builtin.h"
 #include "error.h"
 #include "lexer.h"
@@ -65,10 +66,7 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
     runtime_val_t left, right;
     CHECK_RUNTIME_ERR(eval_expression(expr->data.binary.left, &left, symbols));
 
-    error_t result = eval_expression(expr->data.binary.right, &right, symbols);
-    if (result.is_error) {
-        return result;
-    }
+    CHECK_RUNTIME_ERR(eval_expression(expr->data.binary.right, &right, symbols));
 
     // string concatenation
     if (expr->data.binary.op == TOKEN_PLUS && left.type == VAL_STR && right.type == VAL_STR) {
@@ -216,6 +214,8 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
             default:
                 return RUNTIME_ERR(expr, "UNEXPECTED BINARY EXPRESSION");
         }
+        arena_free(left.data.str_val);
+        arena_free(right.data.str_val);
         return SUCCESS();
     }
 
