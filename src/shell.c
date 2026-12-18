@@ -7,6 +7,7 @@
 #include <prg32.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "arena.h"
 #include "ast.h"
@@ -36,6 +37,11 @@ static void reset(shell_t* shell) {
 
     prg32_band_set_mode(0, PRG32_BAND_MODE_GAME);
     prg32_band_set_mode(1, PRG32_BAND_MODE_DEBUG);
+
+    if (shell->current_command != NULL) {
+        shell->current_command->finalize(shell->current_command);
+        shell->current_command = NULL;
+    }
 
     arena_reset();
     input_handler_begin(&shell->input_handler, &shell->prompt, 0, 0, &shell->command);
@@ -196,7 +202,7 @@ void shell_update(shell_t* shell) {
         // run the command if it is set
         shell->err = shell->current_command->update(shell->current_command);
         if (shell->err.is_error) {
-            prg32_debug("IS ERROR");
+            prg32_debug("update() IS ERROR");
             shell->error_tag = shell->current_command->error_tag(shell->current_command);
             return;
         }
@@ -226,19 +232,6 @@ void shell_update(shell_t* shell) {
 }
 
 void shell_draw(shell_t* shell) {
-    if (shell->current_command != NULL) {
-        // run the command if it is set
-        shell->err = shell->current_command->draw(shell->current_command);
-        if (shell->err.is_error) {
-            shell->error_tag = shell->current_command->error_tag(shell->current_command);
-        }
-        return;
-    }
-
-    if (input_handler_draw(&shell->input_handler)) {
-        return;
-    }
-
     if (shell->err.is_error) {
         console_print_string("\n!! ");
         if (shell->error_tag != NULL) {
@@ -256,5 +249,19 @@ void shell_draw(shell_t* shell) {
         console_print_string(" !!\n");
         shell->err = SUCCESS();
         reset(shell);
+    }
+
+    if (shell->current_command != NULL) {
+        prg32_debug("calling draw of command");
+        // run the command if it is set
+        shell->err = shell->current_command->draw(shell->current_command);
+        if (shell->err.is_error) {
+            shell->error_tag = shell->current_command->error_tag(shell->current_command);
+        }
+        return;
+    }
+
+    if (input_handler_draw(&shell->input_handler)) {
+        return;
     }
 }
