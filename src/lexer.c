@@ -40,6 +40,8 @@ static token_type_t get_keyword_type(const char* str, size_t len) {
         if (strncasecmp(str, "PRINT", 5) == 0) return TOKEN_KW_PRINT;
         if (strncasecmp(str, "WHILE", 5) == 0) return TOKEN_KW_WHILE;
         if (strncasecmp(str, "INKEY", 5) == 0) return TOKEN_KW_INKEY;
+    } else if (len == 6) {
+        if (strncasecmp(str, "CIRCLE", 6) == 0) return TOKEN_KW_CIRCLE;        
     }
 
     return TOKEN_IDENTIFIER;

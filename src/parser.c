@@ -13,6 +13,7 @@
 
 #include "arena.h"
 #include "ast.h"
+#include "basic_rt.h"
 #include "error.h"
 #include "fp.h"
 #include "lexer.h"
@@ -434,6 +435,13 @@ static error_t parse_if_statement(ast_node_t* node, parser_ctx_t* parser) {
     return SUCCESS();
 }
 
+static error_t parser_match_comma(parser_ctx_t* parser) {
+    if (!parser_match(parser, TOKEN_COMMA)) {
+        return ERROR_AT_LINE(parser->current.line, "EXPECTED ,");
+    }
+    return SUCCESS();
+}
+
 //
 // @brief Parses an individual statement node.
 //
@@ -750,6 +758,39 @@ parse_statement_next:
         (*node)->data.text.text = text;
         (*node)->data.text.color = color;
 
+        return SUCCESS();
+    }
+
+    // CIRCLE x, y, radius, stroke, fill; fill is optional
+    if (parser->current.type == TOKEN_KW_CIRCLE) {
+        parser_advance(parser);
+
+        expr_node_t *x, *y, *radius, *stroke, *fill;
+        fill = NULL;
+
+        CHECK_RUNTIME_ERR(parse_expression(parser, &x));
+        CHECK_RUNTIME_ERR(parser_match_comma(parser));
+
+        CHECK_RUNTIME_ERR(parse_expression(parser, &y));
+        CHECK_RUNTIME_ERR(parser_match_comma(parser));
+
+        CHECK_RUNTIME_ERR(parse_expression(parser, &radius));
+        CHECK_RUNTIME_ERR(parser_match_comma(parser));
+
+        CHECK_RUNTIME_ERR(parse_expression(parser, &stroke));
+
+        // optional fill
+        if (parser->current.type == TOKEN_COMMA) {
+            parser_advance(parser);
+            CHECK_RUNTIME_ERR(parse_expression(parser, &fill));
+        }
+
+        (*node)->type = NODE_CIRCLE;
+        (*node)->data.circle.x = x;
+        (*node)->data.circle.y = y;
+        (*node)->data.circle.radius = radius;
+        (*node)->data.circle.stroke = stroke;
+        (*node)->data.circle.fill = fill;
         return SUCCESS();
     }
 

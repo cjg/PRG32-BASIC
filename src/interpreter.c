@@ -18,6 +18,7 @@
 #include "error.h"
 #include "expression.h"
 #include "parser.h"
+#include "qnum.h"
 #include "shell_command.h"
 #include "strconv.h"
 #include "types.h"
@@ -111,6 +112,7 @@ error_t interpreter_update(interpreter_t* interpreter) {
             case NODE_INPUT:
             case NODE_CLS:
             case NODE_TEXT:
+            case NODE_CIRCLE:
                 // handle in draw
                 return SUCCESS();
             case NODE_ASSIGN: {
@@ -225,6 +227,102 @@ error_t interpreter_update(interpreter_t* interpreter) {
     return SUCCESS();
 }
 
+static error_t val_to_int(uint32_t* int_val, runtime_val_t* val, uint16_t line_number) {
+    if (val->type == VAL_INT) {
+        *int_val = val->data.int_val;
+        return SUCCESS();
+    }
+
+    if (val->type == VAL_REAL) {
+        *int_val = qnum_to_int(val->data.real_val);
+        return SUCCESS();
+    }
+
+    return ERROR_AT_LINE(line_number, "EXPECTED NUMBER");
+}
+
+static error_t eval_expression_to_int(uint32_t* out_val, expr_node_t* expr, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+    runtime_val_t val;
+    CHECK_RUNTIME_ERR(eval_expression(expr, &val, symbols));
+    CHECK_RUNTIME_ERR(val_to_int(out_val, &val, expr->line_number));
+    return SUCCESS();
+}
+
+static void gfx_hline(uint32_t from, uint32_t to, uint32_t y, uint32_t color) {
+    for (uint32_t x = from; x <= to; x++) {
+        prg32_gfx_pixel(x, y, color);
+    }
+}
+
+static error_t execute_circle(interpreter_t* interpreter, struct circle_params* params) {
+    uint32_t x, y, radius, stroke, fill;
+    bool with_fill = params->fill != NULL;
+    CHECK_RUNTIME_ERR(eval_expression_to_int(&x, params->x, interpreter->symbol_table.symbols));
+    CHECK_RUNTIME_ERR(eval_expression_to_int(&y, params->y, interpreter->symbol_table.symbols));
+    CHECK_RUNTIME_ERR(eval_expression_to_int(&radius, params->radius, interpreter->symbol_table.symbols));
+    CHECK_RUNTIME_ERR(eval_expression_to_int(&stroke, params->stroke, interpreter->symbol_table.symbols));
+    if (with_fill) {
+        CHECK_RUNTIME_ERR(eval_expression_to_int(&fill, params->fill, interpreter->symbol_table.symbols));
+    }
+
+    if (radius < 0) {
+        return SUCCESS();
+    }
+
+    if (radius == 0) {
+        prg32_gfx_pixel(x, y, stroke);
+        return SUCCESS();
+    }
+
+    uint32_t cx = x, cy = y;
+
+    if (with_fill) {
+        x = 0;
+        y = radius;
+        int err = 1 - radius;
+
+        while (x <= y) {
+            gfx_hline(cx - x, cx + x, cy + y, fill);
+            gfx_hline(cx - x, cx + x, cy - y, fill);
+            gfx_hline(cx - y, cx + y, cy + x, fill);
+            gfx_hline(cx - y, cx + y, cy - x, fill);
+
+            x++;
+            if (err < 0) {
+                err += 2 * x + 1;
+            } else {
+                y--;
+                err += 2 * (x - y) + 1;
+            }
+        }
+    }
+
+    x = 0;
+    y = radius;
+    int err = 1 - radius;
+    while (x <= y) {
+        // 8-way symmetry
+        prg32_gfx_pixel(cx + x, cy + y, stroke);
+        prg32_gfx_pixel(cx - x, cy + y, stroke);
+        prg32_gfx_pixel(cx + x, cy - y, stroke);
+        prg32_gfx_pixel(cx - x, cy - y, stroke);
+        prg32_gfx_pixel(cx + y, cy + x, stroke);
+        prg32_gfx_pixel(cx - y, cy + x, stroke);
+        prg32_gfx_pixel(cx + y, cy - x, stroke);
+        prg32_gfx_pixel(cx - y, cy - x, stroke);
+
+        x++;
+        if (err < 0) {
+            err += 2 * x + 1;
+        } else {
+            y--;
+            err += 2 * (x - y) + 1;
+        }
+    }
+
+    return SUCCESS();
+}
+
 error_t interpreter_draw(interpreter_t* interpreter) {
     static char print_buffer[256];
 
@@ -295,6 +393,9 @@ error_t interpreter_draw(interpreter_t* interpreter) {
                 prg32_gfx_text8(x.data.int_val, y.data.int_val, text.data.str_val, color.data.int_val, COL_BG);
                 arena_free(text.data.str_val);
             } break;
+            case NODE_CIRCLE:
+                CHECK_RUNTIME_ERR(execute_circle(interpreter, &interpreter->program_counter->data.circle));
+                break;
             default:
                 // switch to logic phase
                 return SUCCESS();

@@ -23,7 +23,8 @@ typedef enum {
     NODE_IF,
     NODE_INPUT,
     NODE_EVAL,
-    NODE_TEXT
+    NODE_TEXT,
+    NODE_CIRCLE
 } __attribute__((__packed__)) statement_type_t;
 
 //
@@ -52,7 +53,7 @@ typedef struct __attribute__((packed)) expr_node {
     union {
         int32_t int_val;
         qnum_t real_val;
-        char *str_val;
+        char* str_val;
         uint8_t var_slot;
         struct {
             int op;
@@ -117,6 +118,13 @@ struct ast_node {
             expr_node_t* text;
             expr_node_t* color;
         } text;
+        struct circle_params {
+            expr_node_t* x;
+            expr_node_t* y;
+            expr_node_t* radius;
+            expr_node_t* stroke;
+            expr_node_t* fill;
+        } circle;
     } data;
 };
 
