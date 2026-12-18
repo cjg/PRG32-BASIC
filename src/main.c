@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -6,12 +7,13 @@
 #include "arena.h"
 #include "basic_rt.h"
 #include "interpreter.h"
+#include "libprg32.h"
 #include "shell.h"
 
 int main(int argc, char** argv) {
     srand(time(NULL));
-
-    arena_init();
+    libprg32_init(false);
+    basic_init();
 
     if (argc == 1) {
         shell_t shell;
@@ -19,6 +21,7 @@ int main(int argc, char** argv) {
         for (;;) {
             shell_update(&shell);
             shell_draw(&shell);
+            libprg32_draw();
         }
     }
 
@@ -64,12 +67,14 @@ int main(int argc, char** argv) {
             exit(1);
         }
         if (interpreter->is_done(interpreter)) {
-            exit(0);
+            printf("DONE\n");
+            break;
         }
         err = interpreter_draw(interpreter);
         if (err.is_error) {
             fprintf(stderr, "RUNTIME ERROR AT LINE %u: %s\n", err.line_number, err.message);
             exit(1);
         }
+        libprg32_draw();
     }
 }

@@ -12,13 +12,14 @@
 
 #include "arena.h"
 #include "basic_rt.h"
+#include "console.h"
 #include "constants.h"
 #include "error.h"
 #include "mini_ctype.h"
 #include "shell_command.h"
 
 #define ED_COLS 40
-#define ED_ROWS 20
+#define ED_ROWS 25
 #define ED_GLYPH_W 8
 #define ED_GLYPH_H 8
 #define ED_MAX_LINE_LEN 160
@@ -473,10 +474,10 @@ static error_t ed_draw(void* ptr) {
     prg32_band_set_mode(0, PRG32_BAND_MODE_CUSTOM);
     prg32_band_set_mode(1, PRG32_BAND_MODE_CUSTOM);
 
-    prg32_band_set_colors(0, ED_COL_BAND_FG, ED_COL_BAND_BG);
+    prg32_band_set_colors(0, COL_BAND_FG, COL_BAND_BG);
     prg32_band_set_text(0, top_band);
 
-    prg32_band_set_colors(1, ED_COL_BAND_FG, ED_COL_BAND_BG);
+    prg32_band_set_colors(1, COL_BAND_FG, COL_BAND_BG);
     prg32_band_set_text(1, "EDDIE | ^S:SAVE  ^K:DELLN  ^Q:EXIT");
 
     return SUCCESS();
@@ -485,7 +486,7 @@ static error_t ed_draw(void* ptr) {
 static const char* ed_error_tag(void* ptr) { return "EDITOR"; }
 
 static void ed_finalize(void* ed) {
-    prg32_console_clear();
+    console_clear();
     arena_free(ed);
 }
 

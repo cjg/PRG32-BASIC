@@ -245,7 +245,7 @@ error_t interpreter_draw(interpreter_t* interpreter) {
                 interpreter->program_counter = advance_pc(interpreter->program_counter);
                 return SUCCESS();
             case NODE_CLS:
-                prg32_console_clear();
+                console_clear();
                 break;
             default:
                 // switch to logic phase

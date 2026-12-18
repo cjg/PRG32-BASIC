@@ -7,6 +7,7 @@
 #include <prg32.h>
 
 #include "arena.h"
+#include "console.h"
 #include "constants.h"
 #include "shell.h"
 
@@ -17,10 +18,11 @@ static void exit_funct(int r) {}
 void basic_init() {
     arena_init();
     shell_init(&shell, exit_funct);
-    prg32_band_set_colors(0, ED_COL_BAND_FG, ED_COL_BAND_BG);
-    prg32_band_set_colors(1, ED_COL_BAND_FG, ED_COL_BAND_BG);
+    prg32_band_set_colors(0, COL_BAND_FG, COL_BAND_BG);
+    prg32_band_set_colors(1, COL_BAND_FG, COL_BAND_BG);
     prg32_band_set_mode(0, PRG32_BAND_MODE_GAME);
     prg32_band_set_mode(1, PRG32_BAND_MODE_DEBUG);
+    console_clear();
 }
 
 static void lousy_uint32_to_s(char* s, uint32_t val) {
