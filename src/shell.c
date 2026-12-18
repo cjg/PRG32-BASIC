@@ -252,7 +252,6 @@ void shell_draw(shell_t* shell) {
     }
 
     if (shell->current_command != NULL) {
-        prg32_debug("calling draw of command");
         // run the command if it is set
         shell->err = shell->current_command->draw(shell->current_command);
         if (shell->err.is_error) {

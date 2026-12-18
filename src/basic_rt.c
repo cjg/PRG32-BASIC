@@ -5,11 +5,13 @@
 #include "basic_rt.h"
 
 #include <prg32.h>
+#include <stdint.h>
 
 #include "arena.h"
 #include "console.h"
 #include "constants.h"
 #include "shell.h"
+#include "strconv.h"
 
 static shell_t shell;
 
@@ -25,35 +27,18 @@ void basic_init() {
     console_clear();
 }
 
-static void lousy_uint32_to_s(char* s, uint32_t val) {
-    if (val == 0) {
-        s[0] = '0';
-        s[1] = 0;
-        return;
-    }
-
-    char buffer[10] = {0};
-    uint16_t len = 0;
-
-    while (val > 0) {
-        buffer[len++] = '0' + (val % 10);
-        val /= 10;
-    }
-
-    while (len > 0) {
-        *s = buffer[len - 1];
-        s++;
-        *s = 0;
-        len--;
-    }
-}
-
 void basic_update() {
+    static uint32_t latest_report = 0;
     uint32_t available = 0;
     arena_info(&available);
     char log[41] = "MEM FREE ";
-    lousy_uint32_to_s(log + 9, available);
+    uint32_to_string(log + 9, 12, available);
     prg32_band_log(log);
+    uint32_t now = prg32_ticks_ms();
+    if (now - latest_report >= 3000) {
+        prg32_debug(log);
+        latest_report = now;
+    }
     shell_update(&shell);
 }
 

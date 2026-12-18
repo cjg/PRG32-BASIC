@@ -88,7 +88,6 @@ error_t interpreter_update(interpreter_t* interpreter) {
     uint32_t steps = 0;
     uint32_t start = prg32_ticks_ms();
     while (interpreter->program_counter != NULL && steps < BASIC_MAX_STEPS) {
-        prg32_debug("update() -- Executing instruction at line %d", interpreter->program_counter->line_number);
         uint32_t delay = prg32_ticks_ms() - start;
         if (delay > 100) {
             break;
@@ -242,9 +241,8 @@ error_t interpreter_draw(interpreter_t* interpreter) {
                         if (len >= sizeof(print_buffer)) {
                             len = sizeof(print_buffer) - 1;
                         }
-                        memcpy(print_buffer, val.data.str_val, len);
-                        print_buffer[len] = '\0';
-                        console_print_string(print_buffer);
+                        console_print_string(val.data.str_val);
+                        arena_free(val.data.str_val);
                     } else {
                         return ERROR_AT_LINE(interpreter->program_counter->line_number, "INVALID VALUE TYPE FOR PRINT");
                     }

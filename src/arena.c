@@ -3,9 +3,9 @@
 //
 
 #include "arena.h"
+
 #include <stdint.h>
 #include <time.h>
-#include "types.h"
 
 #define RESTORE_DEBUG 0
 

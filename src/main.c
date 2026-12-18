@@ -10,12 +10,29 @@
 #include "libprg32.h"
 #include "shell.h"
 
+#define KGFLAGS_IMPLEMENTATION
+#include "kgflags.h"
+
 int main(int argc, char** argv) {
+    bool headless;
+    kgflags_bool("headless", false, "Run in headless mode", false, &headless);
+
+    if (!kgflags_parse(argc, argv)) {
+        kgflags_print_errors();
+        kgflags_print_usage();
+        return 1;
+    }
+
+    int non_flag_count = kgflags_get_non_flag_args_count();
+    if (non_flag_count > 1) {
+        kgflags_print_usage();
+        return 1;
+    }
     srand(time(NULL));
-    libprg32_init(false);
+    libprg32_init(headless);
     basic_init();
 
-    if (argc == 1) {
+    if (non_flag_count == 0) {
         shell_t shell;
         shell_init(&shell, exit);
         for (;;) {
@@ -25,12 +42,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    if (argc != 2) {
-        fprintf(stderr, "Usage: %s script", argv[0]);
-        exit(1);
-    }
-
-    FILE* f = fopen(argv[1], "r");
+    FILE* f = fopen(kgflags_get_non_flag_arg(0), "r");
     if (f == NULL) {
         fprintf(stderr, "Error opening script file %s\n", argv[1]);
         exit(1);

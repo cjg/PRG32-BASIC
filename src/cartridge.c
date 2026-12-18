@@ -7,6 +7,7 @@
 #include "stdlib.c"
 #include "compiler_builtins.c"
 #include "arena.c"
+#include "strconv.c"
 #include "constants.c"
 #include "fp.c"
 #include "builtin.c"
