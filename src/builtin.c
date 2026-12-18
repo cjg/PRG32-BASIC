@@ -5,15 +5,18 @@
 #include "builtin.h"
 
 #include <prg32.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
+#include <unistd.h>
 
 #include "arena.h"
 #include "constants.h"
 #include "error.h"
 #include "fp.h"
+#include "strconv.h"
+#include "types.h"
 
 #define BUILTIN_OK() \
     (builtin_result_t) { .has_error = false, .error = NULL }
@@ -208,9 +211,46 @@ static error_t builtin_freadline(runtime_val_t* out_val, runtime_val_t* args) {
     return SUCCESS();
 }
 
+static error_t builtin_asc(runtime_val_t* out_val, runtime_val_t* args) {
+    out_val->type = VAL_INT;
+    if (args[0].type != VAL_STR) {
+        return ERROR_AT_LINE(0, "INVALID TYPE");
+    }
+    if (args[0].data.str_val.len != 1) {
+        return ERROR_AT_LINE(0, "INVALID LENGTH");
+    }
+    out_val->data.int_val = (int)args[0].data.str_val.ptr[0];
+    return SUCCESS();
+}
+
+static error_t builtin_str(runtime_val_t* out_val, runtime_val_t* args) {
+    out_val->type = VAL_STR;
+    if (args[0].type != VAL_INT) {
+        return ERROR_AT_LINE(0, "INVALID TYPE");
+    }
+    char* tmp = arena_alloc_temp(12);
+    if (tmp == NULL) {
+        return ERROR_AT_LINE(0, "OUT OF MEMORY");
+    }
+    int32_to_string(tmp, 12, args[0].data.int_val);
+    uint16_t size = strlen(tmp) + 1;
+    char* s = arena_alloc(size);
+    memset(s, 0, size);
+    memcpy(s, tmp, size - 1);
+    arena_free(tmp);
+    out_val->data.str_val.ptr = s;
+    out_val->data.str_val.len = size - 1;
+    return SUCCESS();
+}
+
 bool builtin_lookup_function(builtin_spec_t* spec, const char* name) {
     uint32_t len = strlen(name);
     if (len == 3) {
+        if (strncasecmp(name, "ASC", len) == 0) {
+            spec->num_args = 1;
+            spec->execute = builtin_asc;
+            return true;
+        }
         if (strncasecmp(name, "INT", len) == 0) {
             spec->num_args = 1;
             spec->execute = execute_int;
@@ -224,6 +264,11 @@ bool builtin_lookup_function(builtin_spec_t* spec, const char* name) {
         if (strncasecmp(name, "SQR", len) == 0) {
             spec->num_args = 1;
             spec->execute = execute_sqrt;
+            return true;
+        }
+        if (strncasecmp(name, "STR", len) == 0) {
+            spec->num_args = 1;
+            spec->execute = builtin_str;
             return true;
         }
         if (strncasecmp(name, "VAL", len) == 0) {
