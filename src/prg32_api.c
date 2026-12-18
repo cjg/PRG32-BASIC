@@ -157,10 +157,24 @@ void prg32_gfx_text8(int x, int y, const char* s, uint16_t fg, uint16_t bg) {}
 
 void prg32_gfx_rect(int x, int y, int w, int h, uint16_t color) {}
 
-uint32_t prg32_input_read() {
-    return 0;
+uint32_t prg32_input_read() { return 0; }
+
+int prg32_sd_list(uint32_t index, char* name, uint32_t capacity) { return 0; }
+
+uint32_t prg32_random_number(uint32_t min, uint32_t max) {
+    float r = (float)rand();
+    r /= RAND_MAX;
+    r *= (max - min);
+    r += min;
+    return (uint32_t)r;
 }
 
-int prg32_sd_list(uint32_t index, char *name, uint32_t capacity) {
-    return 0;
+void prg32_console_putc(int ch) {
+    printf("%c", ch);
+    fflush(stdout);
+}
+
+void prg32_console_write(const char* s) {
+    printf("%s", s);
+    fflush(stdout);
 }

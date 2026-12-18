@@ -4,33 +4,14 @@
 
 #include "console.h"
 
+#include <prg32.h>
 #include <stdbool.h>
 
 #include "fp.h"
 
-#ifdef PRG32_BASIC_DEBUG
-#include <stdio.h>
-#else
-#include <prg32.h>
-#endif
+static inline void console_putc(char c) { prg32_console_putc(c); }
 
-static inline void console_putc(char c) {
-#ifdef PRG32_BASIC_DEBUG
-    printf("%c", c);
-    fflush(stdout);
-#else
-    prg32_console_putc(c);
-#endif
-}
-
-void console_print_string(const char* str) {
-#ifdef PRG32_BASIC_DEBUG
-    printf("%s", str);
-    fflush(stdout);
-#else
-    prg32_console_write(str);
-#endif
-}
+void console_print_string(const char* str) { prg32_console_write(str); }
 
 void console_print_int(int32_t value) {
     if (value == 0) {

@@ -43,15 +43,10 @@ static error_t execute_ticks(runtime_val_t* out_val, runtime_val_t* args) {
 static error_t execute_rnd(runtime_val_t* out_val, runtime_val_t* args) {
     out_val->type = VAL_REAL;
 
-#ifdef PRG32_BASIC_DEBUG
-    int r = rand();
-    out_val->data.real_val = float_to_qnum((double)r / RAND_MAX);
-#else
 #define MAX_RANDOM (UINT32_MAX / 2 - 1)
     int32_t r = prg32_random_number(0, MAX_RANDOM);
     out_val->data.real_val = qnum_div(int_to_qnum(r), int_to_qnum(MAX_RANDOM));
 #undef MAX_RANDOM
-#endif
 
     return SUCCESS();
 }
