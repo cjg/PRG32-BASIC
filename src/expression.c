@@ -6,6 +6,7 @@
 
 #include <assert.h>
 #include <prg32.h>
+#include <stdint.h>
 #include <string.h>
 #include <time.h>
 
@@ -71,7 +72,9 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
 
     // string concatenation
     if (expr->data.binary.op == TOKEN_PLUS && left.type == VAL_STR && right.type == VAL_STR) {
-        uint16_t total_len = left.data.str_val.len + right.data.str_val.len + 1;
+        uint16_t left_len = strlen(left.data.str_val);
+        uint16_t right_len = strlen(right.data.str_val);
+        uint16_t total_len = left_len + right_len + 1;
         char* p = arena_alloc(total_len);
         if (!p) {
             prg32_debug("out of memory concatenating strings");
@@ -79,18 +82,14 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
         }
         /* Safe concatenation into pool buffer */
         memset(p, 0, total_len);
-        memcpy(p, left.data.str_val.ptr, left.data.str_val.len);
-        memcpy(p + left.data.str_val.len, right.data.str_val.ptr, right.data.str_val.len);
+        memcpy(p, left.data.str_val, left_len);
+        memcpy(p + left_len, right.data.str_val, right_len);
 
-        if (!left.data.str_val.is_literal) {
-            arena_free(left.data.str_val.ptr);
-        }
-        if (!right.data.str_val.is_literal) {
-            arena_free(right.data.str_val.ptr);
-        }
+        arena_free(left.data.str_val);
+        arena_free(right.data.str_val);
 
         out_val->type = VAL_STR;
-        out_val->data.str_val = (string_val_t){.ptr = p, .len = total_len, .is_literal = false};
+        out_val->data.str_val = p;
         return SUCCESS();
     }
 
@@ -201,10 +200,10 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
     }
 
     if (left.type == VAL_STR && right.type == VAL_STR) {
-        const char* l = left.data.str_val.ptr;
-        uint16_t l_len = left.data.str_val.len;
-        const char* r = right.data.str_val.ptr;
-        uint16_t r_len = right.data.str_val.len;
+        const char* l = left.data.str_val;
+        uint16_t l_len = strlen(l);
+        const char* r = right.data.str_val;
+        uint16_t r_len = strlen(r);
         switch (expr->data.binary.op) {
             case TOKEN_ASSIGN:
                 out_val->type = VAL_INT;
@@ -285,9 +284,7 @@ static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
 
     if (k == 0) {
         out_val->type = VAL_STR;
-        out_val->data.str_val.ptr = "";
-        out_val->data.str_val.len = 0;
-        out_val->data.str_val.is_literal = true;
+        out_val->data.str_val = arena_strdup("");
         return SUCCESS();
     }
 
@@ -299,19 +296,16 @@ static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
         }
         ptr[0] = ch;
         ptr[1] = 0;
-        out_val->data.str_val.ptr = ptr;
-        out_val->data.str_val.len = 1;
-        out_val->data.str_val.is_literal = false;
+        out_val->data.str_val = ptr;
+        out_val->data.str_val = false;
     } else {
-        out_val->data.str_val.ptr = "???";
-        out_val->data.str_val.len = 3;
-        out_val->data.str_val.is_literal = true;
+        out_val->data.str_val = arena_strdup("???");
     }
 
     return SUCCESS();
 }
 
-static error_t eval_array_deref(expr_node_t *expr, runtime_val_t* out_val, symbol_entry_t *symbols) {
+static error_t eval_array_deref(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t* symbols) {
     if (symbols[expr->data.deref.var_slot].val.type != VAL_ARRAY) {
         return ERROR_AT_LINE(expr->line_number, "NOT AN ARRAY");
     }
@@ -346,13 +340,29 @@ error_t eval_expression(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_
 
         case EXPR_STR_LITERAL:
             out_val->type = VAL_STR;
-            out_val->data.str_val = expr->data.str_val;
+            out_val->data.str_val = arena_strdup(expr->data.str_val);
+            if (out_val->data.str_val == NULL) {
+                return ERROR(expr, "OUT OF MEMORY");
+            }
             return SUCCESS();
 
-        case EXPR_VARIABLE:
+        case EXPR_VARIABLE: {
+            runtime_val_t val = symbols[expr->data.var_slot].val;
+            out_val->type = val.type;
+            if (val.type == VAL_STR) {
+                // always a copy
+                out_val->data.str_val = arena_strdup(val.data.str_val);
+                if (out_val->data.str_val == NULL) {
+                    return ERROR(expr, "OUT OF MEMORY");
+                }
+                return SUCCESS();
+            }
+            if (val.type == VAL_ARRAY) {
+                return ERROR(expr, "COPYING ARRAY");
+            }
             *out_val = symbols[expr->data.var_slot].val;
             return SUCCESS();
-
+        }
         case EXPR_UNARY:
             return eval_unary(expr, out_val, symbols);
 

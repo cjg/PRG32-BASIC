@@ -170,7 +170,7 @@ static error_t parse_prefix(parser_ctx_t* parser, expr_node_t** node) {
         char* ptr = arena_alloc(tok.length + 1);
         memset(ptr, 0, tok.length + 1);
         memcpy(ptr, tok.start, tok.length);
-        (*node)->data.str_val = (string_val_t){.ptr = ptr, .len = (uint16_t)tok.length, .is_literal = true};
+        (*node)->data.str_val = ptr;
         parser_advance(parser);
         return SUCCESS();
     }
@@ -702,6 +702,55 @@ parse_statement_next:
 
         // we just move to next statement since DIM is handled at parsing time
         goto parse_statement_next;
+    }
+
+    // TEXT x_expr, y_expr, text_expr, color_expr
+    if (parser->current.type == TOKEN_KW_TEXT) {
+        parser_advance(parser);
+
+        expr_node_t* x;
+        error_t err = parse_expression(parser, &x);
+        if (err.is_error) {
+            return err;
+        }
+
+        if (!parser_match(parser, TOKEN_COMMA)) {
+            return ERROR_AT_LINE(parser->current.line, "EXPECTED ,");
+        }
+
+        expr_node_t* y;
+        err = parse_expression(parser, &y);
+        if (err.is_error) {
+            return err;
+        }
+
+        if (!parser_match(parser, TOKEN_COMMA)) {
+            return ERROR_AT_LINE(parser->current.line, "EXPECTED ,");
+        }
+
+        expr_node_t* text;
+        err = parse_expression(parser, &text);
+        if (err.is_error) {
+            return err;
+        }
+
+        if (!parser_match(parser, TOKEN_COMMA)) {
+            return ERROR_AT_LINE(parser->current.line, "EXPECTED ,");
+        }
+
+        expr_node_t* color;
+        err = parse_expression(parser, &color);
+        if (err.is_error) {
+            return err;
+        }
+
+        (*node)->type = NODE_TEXT;
+        (*node)->data.text.x = x;
+        (*node)->data.text.y = y;
+        (*node)->data.text.text = text;
+        (*node)->data.text.color = color;
+
+        return SUCCESS();
     }
 
     prg32_debug("Unexpected token, type: %d", parser->current.type);

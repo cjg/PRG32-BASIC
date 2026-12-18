@@ -40,4 +40,6 @@ void arena_free(void* ptr);
 
 void arena_info(uint32_t* used);
 
+char *arena_strdup(const char *s);
+
 #endif  // PRG32_BASIC_ARENA_H

@@ -3,6 +3,9 @@
 //
 
 #include "arena.h"
+#include <stdint.h>
+#include <time.h>
+#include "types.h"
 
 #define RESTORE_DEBUG 0
 
@@ -53,4 +56,15 @@ void arena_info(uint32_t* available) {
     }
     size_t capacity = em_get_capacity(em);
     *available = (uint32_t)(capacity - occupied);
+}
+
+char *arena_strdup(const char *s) {
+    uint16_t len = strlen(s);
+    char *copy = arena_alloc(len + 1);
+    if (copy == NULL) {
+        return NULL;
+    }
+    memcpy(copy, s, len);
+    copy[len] = 0;
+    return copy;
 }

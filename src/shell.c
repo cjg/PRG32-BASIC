@@ -119,8 +119,8 @@ void shell_init(shell_t* shell, void (*exit_funct)(int)) {
     shell->exit_funct = exit_funct;
     input_handler_init(&shell->input_handler);
     shell->prompt.type = EXPR_STR_LITERAL;
-    static const char* prompt = "> ";
-    shell->prompt.data.str_val = (string_val_t){.is_literal = true, .ptr = (char*)prompt, .len = 2};
+    char* prompt = arena_strdup("> ");
+    shell->prompt.data.str_val = prompt;
     shell->command = (symbol_entry_t){.active = true, .name = "", .slot = 0};
     reset(shell);
 }

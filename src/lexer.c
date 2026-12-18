@@ -32,6 +32,9 @@ static token_type_t get_keyword_type(const char* str, size_t len) {
     } else if (len == 4) {
         if (strncasecmp(str, "THEN", 4) == 0) return TOKEN_KW_THEN;
         if (strncasecmp(str, "ELSE", 4) == 0) return TOKEN_KW_ELSE;
+        if (strncasecmp(str, "TEXT", 4) == 0) return TOKEN_KW_TEXT;
+        if (strncasecmp(str, "LINE", 4) == 0) return TOKEN_KW_LINE;
+        if (strncasecmp(str, "RECT", 4) == 0) return TOKEN_KW_RECT;
     } else if (len == 5) {
         if (strncasecmp(str, "INPUT", 5) == 0) return TOKEN_KW_INPUT;
         if (strncasecmp(str, "PRINT", 5) == 0) return TOKEN_KW_PRINT;

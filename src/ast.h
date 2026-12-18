@@ -22,7 +22,8 @@ typedef enum {
     NODE_WHILE,
     NODE_IF,
     NODE_INPUT,
-    NODE_EVAL
+    NODE_EVAL,
+    NODE_TEXT
 } __attribute__((__packed__)) statement_type_t;
 
 //
@@ -51,7 +52,7 @@ typedef struct __attribute__((packed)) expr_node {
     union {
         int32_t int_val;
         qnum_t real_val;
-        string_val_t str_val;
+        char *str_val;
         uint8_t var_slot;
         struct {
             int op;
@@ -69,7 +70,7 @@ typedef struct __attribute__((packed)) expr_node {
         } call;
         struct {
             uint8_t var_slot;
-            struct expr_node *index;
+            struct expr_node* index;
         } deref;
     } data;
 } expr_node_t;
@@ -110,6 +111,12 @@ struct ast_node {
         struct {
             expr_node_t* expr;
         } eval;
+        struct {
+            expr_node_t* x;
+            expr_node_t* y;
+            expr_node_t* text;
+            expr_node_t* color;
+        } text;
     } data;
 };
 

@@ -89,8 +89,7 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
         memset(s, 0, handler->length + 1);
         memcpy(s, handler->buffer, handler->length);
         handler->symbols[handler->var_slot].val.type = VAL_STR;
-        handler->symbols[handler->var_slot].val.data.str_val =
-                (string_val_t){.ptr = s, .len = handler->length, .is_literal = false};
+        handler->symbols[handler->var_slot].val.data.str_val = s;
         handler->finished = true;
         return SUCCESS();
     }
@@ -134,13 +133,11 @@ bool input_handler_draw(input_handler_t* handler) {
         // this is not nice, but I don't want to make a copy just for adding the
         // string terminator
         char last_char = 0;
-        for (uint16_t i = 0; i < handler->prompt_string.len; i++) {
-            last_char = handler->prompt_string.ptr[i];
+        for (uint16_t i = 0; i < strlen(handler->prompt_string); i++) {
+            last_char = handler->prompt_string[i];
             console_print_char(last_char);
         }
-        if (!handler->prompt_string.is_literal) {
-            arena_free(handler->prompt_string.ptr);
-        }
+        arena_free(handler->prompt_string);
         if (last_char != ' ') {
             console_print_char(' ');
         }

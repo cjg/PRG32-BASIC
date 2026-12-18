@@ -30,6 +30,7 @@ set(SOURCE_FILES
         src/editor.c
         src/interpreter.c
         src/constants.c
+        src/strconv.c
         src/qnum.h
         src/easy_memory.h)
 

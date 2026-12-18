@@ -6,6 +6,7 @@
 
 #include <stdbool.h>
 #include <string.h>
+
 #include "prg32.h"
 
 void symbol_table_init(symbol_table_t* table) {
@@ -51,14 +52,8 @@ error_t symbol_table_get_or_create(uint8_t* out_slot, symbol_table_t* symbol_tab
         symbol_table->symbols[slot].slot = slot;
         symbol_table->symbols[slot].active = true;
 
-        // initialize variable type based on trailing $
-        if (name[len - 1] == '$') {
-            symbol_table->symbols[slot].val.type = VAL_STR;
-            symbol_table->symbols[slot].val.data.str_val = (string_val_t){.ptr = "", .len = 0, .is_literal = true};
-        } else {
-            symbol_table->symbols[slot].val.type = VAL_INT;
-            symbol_table->symbols[slot].val.data.int_val = 0;
-        }
+        symbol_table->symbols[slot].val.type = VAL_INT;
+        symbol_table->symbols[slot].val.data.int_val = 0;
         *out_slot = slot;
         return SUCCESS();
     }

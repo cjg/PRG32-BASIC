@@ -34,7 +34,7 @@ typedef struct {
     expr_node_t* prompt_expr;
     bool prompt_evaluated;
     bool prompt_printed;
-    string_val_t prompt_string;
+    char *prompt_string;
 
     bool cursor_blink;
     uint32_t cursor_blink_time;

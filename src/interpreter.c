@@ -11,7 +11,10 @@
 #include <unistd.h>
 
 #include "arena.h"
+#include "ast.h"
+#include "basic_rt.h"
 #include "console.h"
+#include "constants.h"
 #include "error.h"
 #include "expression.h"
 #include "parser.h"
@@ -85,6 +88,7 @@ error_t interpreter_update(interpreter_t* interpreter) {
     uint32_t steps = 0;
     uint32_t start = prg32_ticks_ms();
     while (interpreter->program_counter != NULL && steps < BASIC_MAX_STEPS) {
+        prg32_debug("update() -- Executing instruction at line %d", interpreter->program_counter->line_number);
         uint32_t delay = prg32_ticks_ms() - start;
         if (delay > 100) {
             break;
@@ -94,6 +98,7 @@ error_t interpreter_update(interpreter_t* interpreter) {
             case NODE_PRINT:
             case NODE_INPUT:
             case NODE_CLS:
+            case NODE_TEXT:
                 // handle in draw
                 return SUCCESS();
             case NODE_ASSIGN: {
@@ -133,9 +138,19 @@ error_t interpreter_update(interpreter_t* interpreter) {
                                 .val.data.array_val.size) {
                         return ERROR_AT_LINE(interpreter->program_counter->line_number, "INDEX OUT OF BOUND");
                     }
+                    if (interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
+                                .val.type == VAL_STR) {
+                        arena_free(interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
+                                           .val.data.str_val);
+                    }
                     interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
                             .val.data.array_val.items[index.data.int_val] = val;
                 } else {
+                    if (interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
+                                .val.type == VAL_STR) {
+                        arena_free(interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
+                                           .val.data.str_val);
+                    }
                     interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot].val = val;
                 }
             } break;
@@ -223,11 +238,11 @@ error_t interpreter_draw(interpreter_t* interpreter) {
                     } else if (val.type == VAL_REAL) {
                         console_print_fp(val.data.real_val);
                     } else if (val.type == VAL_STR) {
-                        uint16_t len = val.data.str_val.len;
+                        uint16_t len = strlen(val.data.str_val);
                         if (len >= sizeof(print_buffer)) {
                             len = sizeof(print_buffer) - 1;
                         }
-                        memcpy(print_buffer, val.data.str_val.ptr, len);
+                        memcpy(print_buffer, val.data.str_val, len);
                         print_buffer[len] = '\0';
                         console_print_string(print_buffer);
                     } else {
@@ -247,6 +262,25 @@ error_t interpreter_draw(interpreter_t* interpreter) {
             case NODE_CLS:
                 console_clear();
                 break;
+            case NODE_TEXT: {
+                runtime_val_t x, y, text, color;
+                CHECK_RUNTIME_ERR(eval_expression(interpreter->program_counter->data.text.x, &x,
+                                                  interpreter->symbol_table.symbols));
+                CHECK_RUNTIME_ERR(eval_expression(interpreter->program_counter->data.text.y, &y,
+                                                  interpreter->symbol_table.symbols));
+                CHECK_RUNTIME_ERR(eval_expression(interpreter->program_counter->data.text.color, &color,
+                                                  interpreter->symbol_table.symbols));
+                if (x.type != VAL_INT || y.type != VAL_INT || color.type != VAL_INT) {
+                    return ERROR_AT_LINE(interpreter->program_counter->line_number, "INVALID TYPE");
+                }
+                CHECK_RUNTIME_ERR(eval_expression(interpreter->program_counter->data.text.text, &text,
+                                                  interpreter->symbol_table.symbols));
+                if (text.type != VAL_STR) {
+                    return ERROR_AT_LINE(interpreter->program_counter->line_number, "INVALID TYPE");
+                }
+                prg32_gfx_text8(x.data.int_val, y.data.int_val, text.data.str_val, color.data.int_val, COL_BG);
+                arena_free(text.data.str_val);
+            } break;
             default:
                 // switch to logic phase
                 return SUCCESS();

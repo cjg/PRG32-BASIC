@@ -76,8 +76,8 @@ static error_t execute_val(runtime_val_t* out_val, runtime_val_t* args) {
         *out_val = args[0];
     } else if (args[0].type == VAL_STR) {
         // first we skip leading spaces if any
-        const char* s = args[0].data.str_val.ptr;
-        uint16_t len = args[0].data.str_val.len;
+        const char* s = args[0].data.str_val;
+        uint16_t len = strlen(args[0].data.str_val);
         while (len > 0 && (*s == ' ' || *s == '\t')) {
             s++;
             len--;
@@ -117,7 +117,7 @@ static error_t builtin_fopen(runtime_val_t* out_val, runtime_val_t* args) {
     }
 
     uint32_t mode;
-    for (const char* ptr = args[1].data.str_val.ptr; *ptr != 0; ptr++) {
+    for (const char* ptr = args[1].data.str_val; *ptr != 0; ptr++) {
         if (*ptr == 'r' || *ptr == 'R') {
             mode |= PRG32_SD_READ;
         } else if (*ptr == 'w' || *ptr == 'W') {
@@ -127,7 +127,7 @@ static error_t builtin_fopen(runtime_val_t* out_val, runtime_val_t* args) {
         }
     }
 
-    int8_t fd = prg32_sd_open(args[0].data.str_val.ptr, mode);
+    int8_t fd = prg32_sd_open(args[0].data.str_val, mode);
     if (fd < 0) {
         return fs_error(fd);
     }
@@ -206,8 +206,7 @@ static error_t builtin_freadline(runtime_val_t* out_val, runtime_val_t* args) {
     memset(ptr, '\0', buffer_length + 1);
     memcpy(ptr, buffer, buffer_length);
     arena_free(buffer);
-    out_val->data.str_val.ptr = ptr;
-    out_val->data.str_val.len = buffer_length;
+    out_val->data.str_val = ptr;
     return SUCCESS();
 }
 
@@ -216,10 +215,11 @@ static error_t builtin_asc(runtime_val_t* out_val, runtime_val_t* args) {
     if (args[0].type != VAL_STR) {
         return ERROR_AT_LINE(0, "INVALID TYPE");
     }
-    if (args[0].data.str_val.len != 1) {
+    uint16_t len = strlen(args[0].data.str_val);
+    if (len != 1) {
         return ERROR_AT_LINE(0, "INVALID LENGTH");
     }
-    out_val->data.int_val = (int)args[0].data.str_val.ptr[0];
+    out_val->data.int_val = (int)args[0].data.str_val[0];
     return SUCCESS();
 }
 
@@ -238,8 +238,7 @@ static error_t builtin_str(runtime_val_t* out_val, runtime_val_t* args) {
     memset(s, 0, size);
     memcpy(s, tmp, size - 1);
     arena_free(tmp);
-    out_val->data.str_val.ptr = s;
-    out_val->data.str_val.len = size - 1;
+    out_val->data.str_val = s;
     return SUCCESS();
 }
 

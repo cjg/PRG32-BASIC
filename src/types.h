@@ -23,16 +23,6 @@ struct __attribute__((packed)) runtime_val;
 typedef enum { VAL_INT, VAL_REAL, VAL_STR, VAL_ARRAY } __attribute__((packed)) val_type_t;
 
 //
-// @brief Zero-copy string descriptor pointing directly into source text
-// or managed by the ping-pong string poo
-//
-typedef struct __attribute__((packed)) {
-    char* ptr;        // pointer to string character data
-    uint16_t len;     // length of the string
-    bool is_literal;  // true if ptr references read-only source asset
-} string_val_t;
-
-//
 // array container
 //
 typedef struct __attribute__((packed)) {
@@ -49,7 +39,7 @@ typedef struct __attribute__((packed)) runtime_val {
     union {
         int32_t int_val;
         qnum_t real_val;
-        string_val_t str_val;
+        char* str_val;
         array_val_t array_val;
     } data;
 } runtime_val_t;
