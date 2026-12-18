@@ -12,6 +12,7 @@ set(PRG32_HOME "$ENV{PRG32_HOME}")
 set(QNUM_REPO "https://github.com/Aviato-Dynamics/Qnum.git")
 set(EASY_MEM_REPO "https://github.com/EasyMem/easy_memory.git")
 set(RPA_QUEUE_REPO "https://github.com/chrismerck/rpa_queue.git")
+set(KGFLAGS_REPO "https://github.com/kgabis/kgflags.git")
 
 set(SOURCE_FILES
         src/arena.c
@@ -56,6 +57,13 @@ add_custom_command(
   COMMAND cp "${PROJECT_BINARY_DIR}/rpa_queue/rpa_queue.c" "${PROJECT_SOURCE_DIR}/src"
 )
 
+add_custom_command(
+  OUTPUT ${PROJECT_SOURCE_DIR}/src/kgflags.h
+  COMMAND rm -rf "${PROJECT_BINARY_DIR}/kgflags"
+  COMMAND git clone ${KGFLAGS_REPO} "${PROJECT_BINARY_DIR}/kgflags"
+  COMMAND cp "${PROJECT_BINARY_DIR}/kgflags/kgflags.h" "${PROJECT_SOURCE_DIR}/src"
+)
+
 if (NOT DEFINED ENV{ESP_PYTHON})
   message(WARNING "ESP SDK not initialized, I won't be able to build cartridge")
 else()
@@ -81,6 +89,7 @@ add_executable(prg32-basic
   ${SOURCE_FILES}
   src/main.c
   src/rpa_queue.c
+  src/kgflags.h
   src/libprg32.c
 )
 
