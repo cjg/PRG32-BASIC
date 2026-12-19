@@ -242,6 +242,14 @@ static error_t eval_call(expr_node_t* expr, runtime_val_t* out_val, symbol_entry
     if (err.is_error) {
         return RUNTIME_ERR(expr, err.message);
     }
+
+    // free all the arguments evaluated strings
+    for (int i = 0; i < argc; i++) {
+        if (args[i].type == VAL_STR) {
+            arena_free(args[i].data.str_val);
+        }
+    }
+    
     return SUCCESS();
 }
 
