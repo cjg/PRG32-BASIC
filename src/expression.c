@@ -300,7 +300,6 @@ static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
         ptr[0] = ch;
         ptr[1] = 0;
         out_val->data.str_val = ptr;
-        out_val->data.str_val = false;
     } else {
         out_val->data.str_val = arena_strdup("???");
     }
