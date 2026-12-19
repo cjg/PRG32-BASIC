@@ -227,7 +227,35 @@ error_t interpreter_update(interpreter_t* interpreter) {
     return SUCCESS();
 }
 
-static error_t val_to_int(uint32_t* int_val, runtime_val_t* val, uint16_t line_number) {
+static const uint16_t palette16_rgb565[16] = {
+        0x0000, /*  0: Black         */
+        0x0015, /*  1: Blue          */
+        0x0540, /*  2: Green         */
+        0x0555, /*  3: Cyan          */
+        0xA800, /*  4: Red           */
+        0xA815, /*  5: Magenta       */
+        0xAAA0, /*  6: Brown         */
+        0xAD55, /*  7: Light Gray    */
+        0x52AA, /*  8: Dark Gray     */
+        0x52BF, /*  9: Light Blue    */
+        0x57EA, /* 10: Light Green   */
+        0x57FF, /* 11: Light Cyan    */
+        0xFAAA, /* 12: Light Red     */
+        0xFABF, /* 13: Light Magenta */
+        0xFFEA, /* 14: Yellow        */
+        0xFFFF  /* 15: White         */
+};
+
+static void set_pixel(uint32_t x, uint32_t y, uint16_t color) {
+    if (color < 16) {
+        color = palette16_rgb565[color];
+    }
+    prg32_gfx_pixel(x, y, color);
+}
+
+#define prg32_gfx_pixel "ERROR USE set_pixel"
+
+static error_t val_to_int(int32_t* int_val, runtime_val_t* val, uint16_t line_number) {
     if (val->type == VAL_INT) {
         *int_val = val->data.int_val;
         return SUCCESS();
@@ -241,7 +269,7 @@ static error_t val_to_int(uint32_t* int_val, runtime_val_t* val, uint16_t line_n
     return ERROR_AT_LINE(line_number, "EXPECTED NUMBER");
 }
 
-static error_t eval_expression_to_int(uint32_t* out_val, expr_node_t* expr, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+static error_t eval_expression_to_int(int32_t* out_val, expr_node_t* expr, symbol_entry_t symbols[BASIC_MAX_VARS]) {
     runtime_val_t val;
     CHECK_RUNTIME_ERR(eval_expression(expr, &val, symbols));
     CHECK_RUNTIME_ERR(val_to_int(out_val, &val, expr->line_number));
@@ -250,12 +278,40 @@ static error_t eval_expression_to_int(uint32_t* out_val, expr_node_t* expr, symb
 
 static void gfx_hline(uint32_t from, uint32_t to, uint32_t y, uint32_t color) {
     for (uint32_t x = from; x <= to; x++) {
-        prg32_gfx_pixel(x, y, color);
+        set_pixel(x, y, color);
     }
 }
 
+static error_t execute_text(interpreter_t* interpreter, struct text_params* params) {
+    int32_t x, y, color, background;
+    background = COL_BG;
+    bool with_baground = params->background != NULL;
+
+    CHECK_RUNTIME_ERR(eval_expression_to_int(&x, params->x, interpreter->symbol_table.symbols));
+    CHECK_RUNTIME_ERR(eval_expression_to_int(&y, params->y, interpreter->symbol_table.symbols));
+    CHECK_RUNTIME_ERR(eval_expression_to_int(&color, params->color, interpreter->symbol_table.symbols));
+    if (with_baground) {
+        CHECK_RUNTIME_ERR(eval_expression_to_int(&background, params->background, interpreter->symbol_table.symbols));
+    }
+
+    runtime_val_t text;
+    CHECK_RUNTIME_ERR(eval_expression(params->text, &text, interpreter->symbol_table.symbols));
+    if (text.type != VAL_STR) {
+        return ERROR_AT_LINE(interpreter->program_counter->line_number, "INVALID TYPE");
+    }
+    if (color < 16) {
+        color = palette16_rgb565[color];
+    }
+    if (background < 16) {
+        background = palette16_rgb565[background];
+    }
+    prg32_gfx_text8(x, y, text.data.str_val, color, background);
+    arena_free(text.data.str_val);
+    return SUCCESS();
+}
+
 static error_t execute_circle(interpreter_t* interpreter, struct circle_params* params) {
-    uint32_t x, y, radius, stroke, fill;
+    int32_t x, y, radius, stroke, fill;
     bool with_fill = params->fill != NULL;
     CHECK_RUNTIME_ERR(eval_expression_to_int(&x, params->x, interpreter->symbol_table.symbols));
     CHECK_RUNTIME_ERR(eval_expression_to_int(&y, params->y, interpreter->symbol_table.symbols));
@@ -270,7 +326,7 @@ static error_t execute_circle(interpreter_t* interpreter, struct circle_params* 
     }
 
     if (radius == 0) {
-        prg32_gfx_pixel(x, y, stroke);
+        set_pixel(x, y, stroke);
         return SUCCESS();
     }
 
@@ -302,14 +358,14 @@ static error_t execute_circle(interpreter_t* interpreter, struct circle_params* 
     int err = 1 - radius;
     while (x <= y) {
         // 8-way symmetry
-        prg32_gfx_pixel(cx + x, cy + y, stroke);
-        prg32_gfx_pixel(cx - x, cy + y, stroke);
-        prg32_gfx_pixel(cx + x, cy - y, stroke);
-        prg32_gfx_pixel(cx - x, cy - y, stroke);
-        prg32_gfx_pixel(cx + y, cy + x, stroke);
-        prg32_gfx_pixel(cx - y, cy + x, stroke);
-        prg32_gfx_pixel(cx + y, cy - x, stroke);
-        prg32_gfx_pixel(cx - y, cy - x, stroke);
+        set_pixel(cx + x, cy + y, stroke);
+        set_pixel(cx - x, cy + y, stroke);
+        set_pixel(cx + x, cy - y, stroke);
+        set_pixel(cx - x, cy - y, stroke);
+        set_pixel(cx + y, cy + x, stroke);
+        set_pixel(cx - y, cy + x, stroke);
+        set_pixel(cx + y, cy - x, stroke);
+        set_pixel(cx - y, cy - x, stroke);
 
         x++;
         if (err < 0) {
@@ -374,25 +430,9 @@ error_t interpreter_draw(interpreter_t* interpreter) {
             case NODE_CLS:
                 console_clear();
                 break;
-            case NODE_TEXT: {
-                runtime_val_t x, y, text, color;
-                CHECK_RUNTIME_ERR(eval_expression(interpreter->program_counter->data.text.x, &x,
-                                                  interpreter->symbol_table.symbols));
-                CHECK_RUNTIME_ERR(eval_expression(interpreter->program_counter->data.text.y, &y,
-                                                  interpreter->symbol_table.symbols));
-                CHECK_RUNTIME_ERR(eval_expression(interpreter->program_counter->data.text.color, &color,
-                                                  interpreter->symbol_table.symbols));
-                if (x.type != VAL_INT || y.type != VAL_INT || color.type != VAL_INT) {
-                    return ERROR_AT_LINE(interpreter->program_counter->line_number, "INVALID TYPE");
-                }
-                CHECK_RUNTIME_ERR(eval_expression(interpreter->program_counter->data.text.text, &text,
-                                                  interpreter->symbol_table.symbols));
-                if (text.type != VAL_STR) {
-                    return ERROR_AT_LINE(interpreter->program_counter->line_number, "INVALID TYPE");
-                }
-                prg32_gfx_text8(x.data.int_val, y.data.int_val, text.data.str_val, color.data.int_val, COL_BG);
-                arena_free(text.data.str_val);
-            } break;
+            case NODE_TEXT:
+                CHECK_RUNTIME_ERR(execute_text(interpreter, &interpreter->program_counter->data.text));
+                break;
             case NODE_CIRCLE:
                 CHECK_RUNTIME_ERR(execute_circle(interpreter, &interpreter->program_counter->data.circle));
                 break;

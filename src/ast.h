@@ -112,11 +112,12 @@ struct ast_node {
         struct {
             expr_node_t* expr;
         } eval;
-        struct {
+        struct text_params {
             expr_node_t* x;
             expr_node_t* y;
             expr_node_t* text;
             expr_node_t* color;
+            expr_node_t* background;
         } text;
         struct circle_params {
             expr_node_t* x;

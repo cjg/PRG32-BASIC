@@ -7,11 +7,15 @@
 #include <stdint.h>
 #include <time.h>
 
+#include "prg32.h"
+
 #define RESTORE_DEBUG 0
 
 #ifdef DEBUG
 #undef DEBUG
 #endif
+
+//#define DEBUG
 
 #define EASY_MEMORY_IMPLEMENTATION
 
@@ -38,9 +42,15 @@ void arena_init() {
 
 void arena_reset(void) { em_reset(em); }
 
-void* arena_alloc(const size_t size) { return em_alloc(em, size); }
+void* arena_alloc(const size_t size) {
+    void* ptr = em_alloc(em, size);
+    return ptr;
+}
 
-void* arena_alloc_temp(const size_t size) { return em_alloc_scratch(em, size); }
+void* arena_alloc_temp(const size_t size) {
+    void* ptr = em_alloc_scratch(em, size);
+    return ptr;
+}
 
 void arena_free(void* ptr) { em_free(ptr); }
 
@@ -58,9 +68,9 @@ void arena_info(uint32_t* available) {
     *available = (uint32_t)(capacity - occupied);
 }
 
-char *arena_strdup(const char *s) {
+char* arena_strdup(const char* s) {
     uint16_t len = strlen(s);
-    char *copy = arena_alloc(len + 1);
+    char* copy = arena_alloc(len + 1);
     if (copy == NULL) {
         return NULL;
     }

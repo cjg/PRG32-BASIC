@@ -716,40 +716,20 @@ parse_statement_next:
     if (parser->current.type == TOKEN_KW_TEXT) {
         parser_advance(parser);
 
-        expr_node_t* x;
-        error_t err = parse_expression(parser, &x);
-        if (err.is_error) {
-            return err;
-        }
+        expr_node_t *x, *y, *text, *color, *background;
+        background = NULL;
 
-        if (!parser_match(parser, TOKEN_COMMA)) {
-            return ERROR_AT_LINE(parser->current.line, "EXPECTED ,");
-        }
-
-        expr_node_t* y;
-        err = parse_expression(parser, &y);
-        if (err.is_error) {
-            return err;
-        }
-
-        if (!parser_match(parser, TOKEN_COMMA)) {
-            return ERROR_AT_LINE(parser->current.line, "EXPECTED ,");
-        }
-
-        expr_node_t* text;
-        err = parse_expression(parser, &text);
-        if (err.is_error) {
-            return err;
-        }
-
-        if (!parser_match(parser, TOKEN_COMMA)) {
-            return ERROR_AT_LINE(parser->current.line, "EXPECTED ,");
-        }
-
-        expr_node_t* color;
-        err = parse_expression(parser, &color);
-        if (err.is_error) {
-            return err;
+        CHECK_RUNTIME_ERR(parse_expression(parser, &x));
+        CHECK_RUNTIME_ERR(parser_match_comma(parser));
+        CHECK_RUNTIME_ERR(parse_expression(parser, &y));
+        CHECK_RUNTIME_ERR(parser_match_comma(parser));
+        CHECK_RUNTIME_ERR(parse_expression(parser, &text));
+        CHECK_RUNTIME_ERR(parser_match_comma(parser));
+        CHECK_RUNTIME_ERR(parse_expression(parser, &color));
+        // optional background
+        if (parser->current.type == TOKEN_COMMA) {
+            parser_advance(parser);
+            CHECK_RUNTIME_ERR(parse_expression(parser, &background));
         }
 
         (*node)->type = NODE_TEXT;
@@ -757,6 +737,7 @@ parse_statement_next:
         (*node)->data.text.y = y;
         (*node)->data.text.text = text;
         (*node)->data.text.color = color;
+        (*node)->data.text.background = background;
 
         return SUCCESS();
     }

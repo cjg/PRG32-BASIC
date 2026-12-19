@@ -19,3 +19,4 @@ src/easy_memory.h
 build/
 src/rpa_queue.c
 src/rpa_queue.h
+src/kgflags.h

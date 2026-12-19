@@ -8,7 +8,7 @@
 #include <prg32.h>
 #include <stdint.h>
 #include <string.h>
-#include <time.h>
+#include <unistd.h>
 
 #include "arena.h"
 #include "ast.h"
@@ -249,7 +249,7 @@ static error_t eval_call(expr_node_t* expr, runtime_val_t* out_val, symbol_entry
             arena_free(args[i].data.str_val);
         }
     }
-    
+
     return SUCCESS();
 }
 
@@ -330,7 +330,16 @@ static error_t eval_array_deref(expr_node_t* expr, runtime_val_t* out_val, symbo
     if (index.data.int_val >= symbols[expr->data.deref.var_slot].val.data.array_val.size) {
         return ERROR_AT_LINE(expr->line_number, "INDEX OUT OF BOUND");
     }
-    *out_val = symbols[expr->data.deref.var_slot].val.data.array_val.items[index.data.int_val];
+    runtime_val_t* it = &(symbols[expr->data.deref.var_slot].val.data.array_val.items[index.data.int_val]);
+    if (it->type == VAL_STR) {
+        out_val->type = VAL_STR;
+        out_val->data.str_val = arena_strdup(it->data.str_val);
+        if (out_val->data.str_val == NULL) {
+            return ERROR(expr, "OUT OF MEMORY");
+        }
+    } else {
+        *out_val = *it;
+    }
     return SUCCESS();
 }
 
