@@ -203,9 +203,16 @@ void libprg32_init(bool headless) {
         }
         rpa_queue_create(&key_queue, 100);
 
-        SDL_Init(SDL_INIT_VIDEO);
+        if (!SDL_Init(SDL_INIT_VIDEO)) {
+            SDL_Log("SDL_Init failed: %s", SDL_GetError());
+            exit(1);
+        }
 
         SDL_Window* win = SDL_CreateWindow("PRG32 BASIC", FB_W * 3, FB_H * 3, 0);
+        if (!win) {
+            SDL_Log("SDL_CreateWindow failed: %s", SDL_GetError());
+            exit(1);
+        }
         ren = SDL_CreateRenderer(win, NULL);
         SDL_SetRenderVSync(ren, 1);
         // SDL_SetRenderLogicalPresentation(ren, FB_W, FB_H, SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);

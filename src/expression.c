@@ -25,7 +25,7 @@
 //
 static error_t eval_logical(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
     runtime_val_t left;
-    CHECK_RUNTIME_ERR(eval_expression(expr->data.binary.left, &left, symbols));
+    CHECK_ERR(eval_expression(expr->data.binary.left, &left, symbols));
 
     if (left.type != VAL_INT) {
         return RUNTIME_ERR(expr, "LOGICAL OPERAND MUST BE AN INTEGER");
@@ -44,7 +44,7 @@ static error_t eval_logical(expr_node_t* expr, runtime_val_t* out_val, symbol_en
     }
 
     runtime_val_t right;
-    CHECK_RUNTIME_ERR(eval_expression(expr->data.binary.right, &right, symbols));
+    CHECK_ERR(eval_expression(expr->data.binary.right, &right, symbols));
 
     if (right.type != VAL_INT) {
         return RUNTIME_ERR(expr, "LOGICAL OPERAND MUST BE AN INTEGER");
@@ -64,9 +64,9 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
     }
 
     runtime_val_t left, right;
-    CHECK_RUNTIME_ERR(eval_expression(expr->data.binary.left, &left, symbols));
+    CHECK_ERR(eval_expression(expr->data.binary.left, &left, symbols));
 
-    CHECK_RUNTIME_ERR(eval_expression(expr->data.binary.right, &right, symbols));
+    CHECK_ERR(eval_expression(expr->data.binary.right, &right, symbols));
 
     // string concatenation
     if (expr->data.binary.op == TOKEN_PLUS && left.type == VAL_STR && right.type == VAL_STR) {
@@ -236,7 +236,7 @@ static error_t eval_call(expr_node_t* expr, runtime_val_t* out_val, symbol_entry
     runtime_val_t args[BASIC_MAX_CALL_ARGS];
     int argc = 0;
     for (expr_node_t* arg = expr->data.call.args; arg != NULL; arg = arg->next) {
-        CHECK_RUNTIME_ERR(eval_expression(arg, &args[argc++], symbols));
+        CHECK_ERR(eval_expression(arg, &args[argc++], symbols));
     }
     error_t err = spec.execute(out_val, args);
     if (err.is_error) {
@@ -255,7 +255,7 @@ static error_t eval_call(expr_node_t* expr, runtime_val_t* out_val, symbol_entry
 
 static error_t eval_unary(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t* symbols) {
     runtime_val_t operand;
-    CHECK_RUNTIME_ERR(eval_expression(expr->data.unary.expr, &operand, symbols));
+    CHECK_ERR(eval_expression(expr->data.unary.expr, &operand, symbols));
 
     switch (expr->data.unary.op) {
         case TOKEN_PLUS:
@@ -400,4 +400,25 @@ error_t eval_expression(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_
         default:
             return (error_t){true, expr->line_number, "UNEXPECTED EXPRESSION"};
     }
+}
+
+static error_t val_to_int(int32_t* int_val, runtime_val_t* val, uint16_t line_number) {
+    if (val->type == VAL_INT) {
+        *int_val = val->data.int_val;
+        return SUCCESS();
+    }
+
+    if (val->type == VAL_REAL) {
+        *int_val = qnum_to_int(val->data.real_val);
+        return SUCCESS();
+    }
+
+    return ERROR_AT_LINE(line_number, "EXPECTED NUMBER");
+}
+
+error_t eval_expression_to_int(int32_t* out_val, expr_node_t* expr, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+    runtime_val_t val;
+    CHECK_ERR(eval_expression(expr, &val, symbols));
+    CHECK_ERR(val_to_int(out_val, &val, expr->line_number));
+    return SUCCESS();
 }

@@ -1,5 +1,17 @@
 cmake_minimum_required(VERSION 3.15)
+
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR i686)
+
+set(CMAKE_C_FLAGS_INIT "-m32")
+set(CMAKE_CXX_FLAGS_INIT "-m32")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-m32")
+set(CMAKE_SHARED_LINKER_FLAGS_INIT "-m32")
+
 project(prg32_basic C)
+
+set_property(GLOBAL PROPERTY FIND_LIBRARY_USE_LIB32_PATHS TRUE)
+set_property(GLOBAL PROPERTY FIND_LIBRARY_USE_LIB64_PATHS FALSE)
 
 find_package(SDL3 REQUIRED)
 
@@ -25,7 +37,9 @@ set(SOURCE_FILES
         src/builtin.c
         src/fp.c
         src/input_handler.c
+        src/list.c
         src/shell.c
+        src/gfx.c
         src/shell_command.c
         src/dir_command.c
         src/editor.c
@@ -97,4 +111,7 @@ target_link_libraries(prg32-basic ${SDL3_LIBRARIES})
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -g")
 
-target_include_directories(prg32-basic PRIVATE src ${PRG32_HOME}/components/prg32/include ${PRG32_HOME}/components/prg32_audio/include)
+target_include_directories(prg32-basic PRIVATE
+  src
+  ${PRG32_HOME}/components/prg32/include
+  ${PRG32_HOME}/components/prg32_audio/include)

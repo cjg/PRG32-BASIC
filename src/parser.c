@@ -719,17 +719,17 @@ parse_statement_next:
         expr_node_t *x, *y, *text, *color, *background;
         background = NULL;
 
-        CHECK_RUNTIME_ERR(parse_expression(parser, &x));
-        CHECK_RUNTIME_ERR(parser_match_comma(parser));
-        CHECK_RUNTIME_ERR(parse_expression(parser, &y));
-        CHECK_RUNTIME_ERR(parser_match_comma(parser));
-        CHECK_RUNTIME_ERR(parse_expression(parser, &text));
-        CHECK_RUNTIME_ERR(parser_match_comma(parser));
-        CHECK_RUNTIME_ERR(parse_expression(parser, &color));
+        CHECK_ERR(parse_expression(parser, &x));
+        CHECK_ERR(parser_match_comma(parser));
+        CHECK_ERR(parse_expression(parser, &y));
+        CHECK_ERR(parser_match_comma(parser));
+        CHECK_ERR(parse_expression(parser, &text));
+        CHECK_ERR(parser_match_comma(parser));
+        CHECK_ERR(parse_expression(parser, &color));
         // optional background
         if (parser->current.type == TOKEN_COMMA) {
             parser_advance(parser);
-            CHECK_RUNTIME_ERR(parse_expression(parser, &background));
+            CHECK_ERR(parse_expression(parser, &background));
         }
 
         (*node)->type = NODE_TEXT;
@@ -749,21 +749,21 @@ parse_statement_next:
         expr_node_t *x, *y, *radius, *stroke, *fill;
         fill = NULL;
 
-        CHECK_RUNTIME_ERR(parse_expression(parser, &x));
-        CHECK_RUNTIME_ERR(parser_match_comma(parser));
+        CHECK_ERR(parse_expression(parser, &x));
+        CHECK_ERR(parser_match_comma(parser));
 
-        CHECK_RUNTIME_ERR(parse_expression(parser, &y));
-        CHECK_RUNTIME_ERR(parser_match_comma(parser));
+        CHECK_ERR(parse_expression(parser, &y));
+        CHECK_ERR(parser_match_comma(parser));
 
-        CHECK_RUNTIME_ERR(parse_expression(parser, &radius));
-        CHECK_RUNTIME_ERR(parser_match_comma(parser));
+        CHECK_ERR(parse_expression(parser, &radius));
+        CHECK_ERR(parser_match_comma(parser));
 
-        CHECK_RUNTIME_ERR(parse_expression(parser, &stroke));
+        CHECK_ERR(parse_expression(parser, &stroke));
 
         // optional fill
         if (parser->current.type == TOKEN_COMMA) {
             parser_advance(parser);
-            CHECK_RUNTIME_ERR(parse_expression(parser, &fill));
+            CHECK_ERR(parse_expression(parser, &fill));
         }
 
         (*node)->type = NODE_CIRCLE;

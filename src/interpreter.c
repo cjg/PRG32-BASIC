@@ -17,6 +17,8 @@
 #include "constants.h"
 #include "error.h"
 #include "expression.h"
+#include "gfx.h"
+#include "list.h"
 #include "parser.h"
 #include "qnum.h"
 #include "shell_command.h"
@@ -111,10 +113,20 @@ error_t interpreter_update(interpreter_t* interpreter) {
             case NODE_PRINT:
             case NODE_INPUT:
             case NODE_CLS:
-            case NODE_TEXT:
-            case NODE_CIRCLE:
                 // handle in draw
                 return SUCCESS();
+            case NODE_TEXT: {
+                gfx_command_t* cmd;
+                CHECK_ERR(gfx_text_command_new(&cmd, &interpreter->program_counter->data.text,
+                                               interpreter->symbol_table.symbols));
+                list_push_back(interpreter->draw_commands, cmd);
+            } break;
+            case NODE_CIRCLE: {
+                gfx_command_t* cmd;
+                CHECK_ERR(gfx_circle_command_new(&cmd, &interpreter->program_counter->data.circle,
+                                                 interpreter->symbol_table.symbols));
+                list_push_back(interpreter->draw_commands, cmd);
+            } break;
             case NODE_ASSIGN: {
                 bool is_array = interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
                                         .val.type == VAL_ARRAY;
@@ -227,160 +239,8 @@ error_t interpreter_update(interpreter_t* interpreter) {
     return SUCCESS();
 }
 
-static const uint16_t palette16_rgb565[16] = {
-        0x0000, /*  0: Black         */
-        0x0015, /*  1: Blue          */
-        0x0540, /*  2: Green         */
-        0x0555, /*  3: Cyan          */
-        0xA800, /*  4: Red           */
-        0xA815, /*  5: Magenta       */
-        0xAAA0, /*  6: Brown         */
-        0xAD55, /*  7: Light Gray    */
-        0x52AA, /*  8: Dark Gray     */
-        0x52BF, /*  9: Light Blue    */
-        0x57EA, /* 10: Light Green   */
-        0x57FF, /* 11: Light Cyan    */
-        0xFAAA, /* 12: Light Red     */
-        0xFABF, /* 13: Light Magenta */
-        0xFFEA, /* 14: Yellow        */
-        0xFFFF  /* 15: White         */
-};
-
-static void set_pixel(uint32_t x, uint32_t y, uint16_t color) {
-    if (color < 16) {
-        color = palette16_rgb565[color];
-    }
-    prg32_gfx_pixel(x, y, color);
-}
-
-#define prg32_gfx_pixel "ERROR USE set_pixel"
-
-static error_t val_to_int(int32_t* int_val, runtime_val_t* val, uint16_t line_number) {
-    if (val->type == VAL_INT) {
-        *int_val = val->data.int_val;
-        return SUCCESS();
-    }
-
-    if (val->type == VAL_REAL) {
-        *int_val = qnum_to_int(val->data.real_val);
-        return SUCCESS();
-    }
-
-    return ERROR_AT_LINE(line_number, "EXPECTED NUMBER");
-}
-
-static error_t eval_expression_to_int(int32_t* out_val, expr_node_t* expr, symbol_entry_t symbols[BASIC_MAX_VARS]) {
-    runtime_val_t val;
-    CHECK_RUNTIME_ERR(eval_expression(expr, &val, symbols));
-    CHECK_RUNTIME_ERR(val_to_int(out_val, &val, expr->line_number));
-    return SUCCESS();
-}
-
-static void gfx_hline(uint32_t from, uint32_t to, uint32_t y, uint32_t color) {
-    for (uint32_t x = from; x <= to; x++) {
-        set_pixel(x, y, color);
-    }
-}
-
-static error_t execute_text(interpreter_t* interpreter, struct text_params* params) {
-    int32_t x, y, color, background;
-    background = COL_BG;
-    bool with_baground = params->background != NULL;
-
-    CHECK_RUNTIME_ERR(eval_expression_to_int(&x, params->x, interpreter->symbol_table.symbols));
-    CHECK_RUNTIME_ERR(eval_expression_to_int(&y, params->y, interpreter->symbol_table.symbols));
-    CHECK_RUNTIME_ERR(eval_expression_to_int(&color, params->color, interpreter->symbol_table.symbols));
-    if (with_baground) {
-        CHECK_RUNTIME_ERR(eval_expression_to_int(&background, params->background, interpreter->symbol_table.symbols));
-    }
-
-    runtime_val_t text;
-    CHECK_RUNTIME_ERR(eval_expression(params->text, &text, interpreter->symbol_table.symbols));
-    if (text.type != VAL_STR) {
-        return ERROR_AT_LINE(interpreter->program_counter->line_number, "INVALID TYPE");
-    }
-    if (color < 16) {
-        color = palette16_rgb565[color];
-    }
-    if (background < 16) {
-        background = palette16_rgb565[background];
-    }
-    prg32_gfx_text8(x, y, text.data.str_val, color, background);
-    arena_free(text.data.str_val);
-    return SUCCESS();
-}
-
-static error_t execute_circle(interpreter_t* interpreter, struct circle_params* params) {
-    int32_t x, y, radius, stroke, fill;
-    bool with_fill = params->fill != NULL;
-    CHECK_RUNTIME_ERR(eval_expression_to_int(&x, params->x, interpreter->symbol_table.symbols));
-    CHECK_RUNTIME_ERR(eval_expression_to_int(&y, params->y, interpreter->symbol_table.symbols));
-    CHECK_RUNTIME_ERR(eval_expression_to_int(&radius, params->radius, interpreter->symbol_table.symbols));
-    CHECK_RUNTIME_ERR(eval_expression_to_int(&stroke, params->stroke, interpreter->symbol_table.symbols));
-    if (with_fill) {
-        CHECK_RUNTIME_ERR(eval_expression_to_int(&fill, params->fill, interpreter->symbol_table.symbols));
-    }
-
-    if (radius < 0) {
-        return SUCCESS();
-    }
-
-    if (radius == 0) {
-        set_pixel(x, y, stroke);
-        return SUCCESS();
-    }
-
-    uint32_t cx = x, cy = y;
-
-    if (with_fill) {
-        x = 0;
-        y = radius;
-        int err = 1 - radius;
-
-        while (x <= y) {
-            gfx_hline(cx - x, cx + x, cy + y, fill);
-            gfx_hline(cx - x, cx + x, cy - y, fill);
-            gfx_hline(cx - y, cx + y, cy + x, fill);
-            gfx_hline(cx - y, cx + y, cy - x, fill);
-
-            x++;
-            if (err < 0) {
-                err += 2 * x + 1;
-            } else {
-                y--;
-                err += 2 * (x - y) + 1;
-            }
-        }
-    }
-
-    x = 0;
-    y = radius;
-    int err = 1 - radius;
-    while (x <= y) {
-        // 8-way symmetry
-        set_pixel(cx + x, cy + y, stroke);
-        set_pixel(cx - x, cy + y, stroke);
-        set_pixel(cx + x, cy - y, stroke);
-        set_pixel(cx - x, cy - y, stroke);
-        set_pixel(cx + y, cy + x, stroke);
-        set_pixel(cx - y, cy + x, stroke);
-        set_pixel(cx + y, cy - x, stroke);
-        set_pixel(cx - y, cy - x, stroke);
-
-        x++;
-        if (err < 0) {
-            err += 2 * x + 1;
-        } else {
-            y--;
-            err += 2 * (x - y) + 1;
-        }
-    }
-
-    return SUCCESS();
-}
-
 error_t interpreter_draw(interpreter_t* interpreter) {
-    static char print_buffer[256];
+    static uint32_t latest_flush = 0;
 
     if (input_handler_draw(&interpreter->input_handler)) {
         return SUCCESS();
@@ -390,10 +250,23 @@ error_t interpreter_draw(interpreter_t* interpreter) {
         return SUCCESS();
     }
 
+    uint32_t now = prg32_ticks_ms();
+    if (now - latest_flush >= 200) {
+        gfx_command_list_execute(interpreter->draw_commands);
+        latest_flush = now;
+    }
+
     uint32_t steps = 0;
     while (interpreter->program_counter && steps < BASIC_MAX_STEPS) {
         steps++;
         switch (interpreter->program_counter->type) {
+            case NODE_CLS: {
+                gfx_command_list_execute(interpreter->draw_commands);
+                latest_flush = prg32_ticks_ms();
+                gfx_command_t* cmd;
+                CHECK_ERR(gfx_clear_command_new(&cmd));
+                list_push_back(interpreter->draw_commands, cmd);
+            } break;
             case NODE_PRINT: {
                 runtime_val_t val;
                 expr_node_t* curr = interpreter->program_counter->data.print_stmt.expr;
@@ -407,10 +280,6 @@ error_t interpreter_draw(interpreter_t* interpreter) {
                     } else if (val.type == VAL_REAL) {
                         console_print_fp(val.data.real_val);
                     } else if (val.type == VAL_STR) {
-                        uint16_t len = strlen(val.data.str_val);
-                        if (len >= sizeof(print_buffer)) {
-                            len = sizeof(print_buffer) - 1;
-                        }
                         console_print_string(val.data.str_val);
                         arena_free(val.data.str_val);
                     } else {
@@ -427,15 +296,6 @@ error_t interpreter_draw(interpreter_t* interpreter) {
                 // I don't know ... advancing the PC while still executing the instruction ...
                 interpreter->program_counter = advance_pc(interpreter->program_counter);
                 return SUCCESS();
-            case NODE_CLS:
-                console_clear();
-                break;
-            case NODE_TEXT:
-                CHECK_RUNTIME_ERR(execute_text(interpreter, &interpreter->program_counter->data.text));
-                break;
-            case NODE_CIRCLE:
-                CHECK_RUNTIME_ERR(execute_circle(interpreter, &interpreter->program_counter->data.circle));
-                break;
             default:
                 // switch to logic phase
                 return SUCCESS();
@@ -448,6 +308,7 @@ error_t interpreter_draw(interpreter_t* interpreter) {
 static void interpreter_finalize(interpreter_t* interpreter) {
     uint32_t time_taken = prg32_ticks_ms() - interpreter->start_time;
     prg32_debug("Execution completed in %u ms", time_taken);
+    list_clear(interpreter->draw_commands, NULL);
     arena_free(interpreter);
 }
 
@@ -460,5 +321,6 @@ error_t interpreter_new(interpreter_t** out_interpreter) {
     shell_command_init((shell_command_t*)interpreter, (is_done_func)is_done, (draw_func)interpreter_draw,
                        (update_func)interpreter_update, (finalize_func)interpreter_finalize, (error_tag_func)error_tag);
     *out_interpreter = interpreter;
+    interpreter->draw_commands = list_create();
     return SUCCESS();
 }

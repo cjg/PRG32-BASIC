@@ -7,12 +7,12 @@
 // The REAL uses a software fixed-point arithmetic.
 //
 
-#ifndef PRG32_BASIC_TYPES_H
-#define PRG32_BASIC_TYPES_H
+#pragma once
 
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "error.h"
 #include "qnum.h"
 
 struct __attribute__((packed)) runtime_val;
@@ -44,4 +44,3 @@ typedef struct __attribute__((packed)) runtime_val {
     } data;
 } runtime_val_t;
 
-#endif  // PRG32_BASIC_TYPES_H

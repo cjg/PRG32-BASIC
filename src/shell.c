@@ -44,6 +44,7 @@ static void reset(shell_t* shell) {
     }
 
     arena_reset();
+    shell->prompt.data.str_val = arena_strdup("> ");
     input_handler_begin(&shell->input_handler, &shell->prompt, 0, 0, &shell->command);
     shell->err = SUCCESS();
 }

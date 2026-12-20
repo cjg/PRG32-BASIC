@@ -9,6 +9,7 @@
 
 #include "error.h"
 #include "input_handler.h"
+#include "list.h"
 #include "shell_command.h"
 #include "symbol_table.h"
 
@@ -21,6 +22,8 @@ typedef struct interpreter {
     ast_node_t* program_counter;
     bool completed;
     uint32_t start_time;
+
+    list_t *draw_commands;
 } interpreter_t;
 
 error_t interpreter_new(interpreter_t** out_interpreter);
