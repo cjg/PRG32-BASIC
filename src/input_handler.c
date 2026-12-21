@@ -77,8 +77,6 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
         return SUCCESS();
     }
 
-    prg32_debug("Read key 0x%x", k);
-
     if (k == 0xa || k == 0xd) {
         // completed the input
         char* s = arena_alloc(handler->length + 1);

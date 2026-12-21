@@ -31,7 +31,6 @@ static error_t dc_update(void* ptr) {
         return SUCCESS();
     }
     int r = prg32_sd_list(DIR_COMMAND(ptr)->index, DIR_COMMAND(ptr)->filename, PRG32_SD_NAME_MAX + 1);
-    prg32_debug("prg32_sd_list() index: %d -> %d", DIR_COMMAND(ptr)->index, r);
     if (r > 0) {
         DIR_COMMAND(ptr)->to_print = true;
         DIR_COMMAND(ptr)->index += 1;

@@ -69,7 +69,6 @@ static void ed_insert_byte(editor_t* ed, char ch) {
     if (ed->gap_end - ed->gap_start <= 1) {
         return;
     }
-    prg32_debug("Inserting char '%c' at %d", ch, ed->gap_start);
     ed->buf[ed->gap_start++] = ch;
     ed->dirty = true;
     ed->err_row = -1;
@@ -218,8 +217,6 @@ static error_t ed_update(void* ptr) {
 
     uint16_t key = prg32_read_key();
     if (key != 0) {
-        prg32_debug("Read key 0x%x", key);
-
         if (key & PRG32_KEY_MOD_CTRL) {
             key = key & 0xFF;
             if (key == 'q' || key == 'Q') {
@@ -267,7 +264,6 @@ static error_t ed_update(void* ptr) {
             goto sync;
         }
     } else if (now - last_event_ms > 200 & (key = prg32_input_read()) != 0) {
-        prg32_debug("Read 'button': 0x%x", key);
         if (key & PRG32_BTN_UP) {
             ed_move_vertical(ed, -1);
             goto sync;
@@ -512,7 +508,6 @@ error_t editor_new(shell_command_t** out_editor, const char* filename) {
 
     // let's read the file
     int fd = prg32_sd_open(filename, PRG32_SD_READ);
-    prg32_debug("open |%s| -> %d", filename, fd);
     if (fd < 0) {
         if (fd != PRG32_SD_ERR_NOT_FOUND) {
             return fs_error(fd);

@@ -46,38 +46,6 @@ bool list_push_back(list_t* list, void* value) {
     return true;
 }
 
-bool list_push_front(list_t* list, void* value) {
-    if (!list) return false;
-    list_node_t* node = list_make_node(value);
-    if (!node) return false;
-
-    node->next = list->head;
-    if (list->head) {
-        list->head->prev = node;
-    } else {
-        list->tail = node;
-    }
-    list->head = node;
-    list->count++;
-    return true;
-}
-
-bool list_insert_after(list_t* list, list_node_t* target, void* value) {
-    if (!list || !target) return false;
-    if (target == list->tail) {
-        return list_push_back(list, value);
-    }
-
-    list_node_t* node = list_make_node(value);
-    if (!node) return false;
-
-    node->prev = target;
-    node->next = target->next;
-    target->next->prev = node;
-    target->next = node;
-    list->count++;
-    return true;
-}
 
 void* list_remove(list_t* list, list_node_t* node) {
     if (!list || !node) return NULL;
@@ -115,6 +83,7 @@ void* list_pop_back(list_t* list) {
     return list_remove(list, list->tail);
 }
 
+#
 void list_clear(list_t* list, list_value_finalizer_fn finalizer) {
     if (!list) return;
 
@@ -139,24 +108,4 @@ void list_destroy(list_t* list, list_value_finalizer_fn finalizer) {
     if (!list) return;
     list_clear(list, finalizer);
     arena_free(list);
-}
-
-list_node_t** list_snapshot_temp(const list_t* list, uint16_t* out_count) {
-    if (!list || list->count == 0) {
-        if (out_count) *out_count = 0;
-        return NULL;
-    }
-
-    list_node_t** buf = (list_node_t**)arena_alloc_temp(sizeof(list_node_t*) * list->count);
-    if (!buf) {
-        if (out_count) *out_count = 0;
-        return NULL;
-    }
-
-    size_t i = 0;
-    for (list_node_t* cur = list->head; cur != NULL; cur = cur->next) {
-        buf[i++] = cur;
-    }
-    if (out_count) *out_count = i;
-    return buf;
 }

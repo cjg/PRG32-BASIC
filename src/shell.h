@@ -5,7 +5,6 @@
 #pragma once
 
 #include "input_handler.h"
-#include "interpreter.h"
 #include "shell_command.h"
 
 typedef struct {

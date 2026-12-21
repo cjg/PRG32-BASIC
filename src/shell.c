@@ -6,12 +6,12 @@
 
 #include <prg32.h>
 #include <string.h>
-#include <time.h>
 #include <unistd.h>
 
 #include "arena.h"
 #include "ast.h"
 #include "console.h"
+#include "constants.h"
 #include "dir_command.h"
 #include "editor.h"
 #include "error.h"
@@ -87,7 +87,7 @@ static char* next_token(char* s) {
 static error_t read_script(char** script, const char* filename) {
     int8_t fd = prg32_sd_open(filename, PRG32_SD_READ);
     if (fd < 0) {
-        return ERROR_AT_LINE(0, "ERROR OPENING FILE");
+        return fs_error(fd);
     }
 
     char* buffer = arena_alloc_temp(BASIC_SCRIPT_SIZE);
