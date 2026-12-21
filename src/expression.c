@@ -345,7 +345,7 @@ static error_t eval_array_deref(expr_node_t* expr, runtime_val_t* out_val, symbo
 
 error_t eval_expression(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
     assert(expr != NULL);
-
+    
     switch (expr->type) {
         case EXPR_INT_LITERAL:
             out_val->type = VAL_INT;

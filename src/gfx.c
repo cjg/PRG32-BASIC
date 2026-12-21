@@ -7,6 +7,7 @@
 #include <prg32.h>
 
 #include "arena.h"
+#include "ast.h"
 #include "constants.h"
 #include "error.h"
 #include "expression.h"
@@ -68,28 +69,26 @@ error_t gfx_clear_command_new(gfx_command_t** out_cmd) {
     return SUCCESS();
 }
 
-error_t gfx_text_command_new(gfx_command_t** out_cmd, struct text_params* params,
-                             symbol_entry_t symbols[BASIC_MAX_VARS]) {
+error_t gfx_text_command_new(gfx_command_t** out_cmd, text_stmt_t* params, symbol_entry_t symbols[BASIC_MAX_VARS]) {
     int32_t x, y, color, background;
     background = COL_BG;
-    bool with_baground = params->background != NULL;
 
-    CHECK_ERR(eval_expression_to_int(&x, params->x, symbols));
-    CHECK_ERR(eval_expression_to_int(&y, params->y, symbols));
-    CHECK_ERR(eval_expression_to_int(&color, params->color, symbols));
-    if (with_baground) {
-        CHECK_ERR(eval_expression_to_int(&background, params->background, symbols));
+    CHECK_ERR(eval_expression_to_int(&x, &params->x, symbols));
+    CHECK_ERR(eval_expression_to_int(&y, &params->y, symbols));
+    CHECK_ERR(eval_expression_to_int(&color, &params->color, symbols));
+    if (params->with_background) {
+        CHECK_ERR(eval_expression_to_int(&background, &params->background, symbols));
     }
 
     runtime_val_t text;
-    CHECK_ERR(eval_expression(params->text, &text, symbols));
+    CHECK_ERR(eval_expression(&params->text, &text, symbols));
     if (text.type != VAL_STR) {
-        return ERROR_AT_LINE(params->text->line_number, "INVALID TYPE");
+        return ERROR_AT_LINE(params->text.line_number, "INVALID TYPE");
     }
 
     gfx_text_command_t* cmd = arena_alloc(sizeof(gfx_text_command_t));
     if (cmd == NULL) {
-        return ERROR_AT_LINE(params->x->line_number, "OUT OF MEMORY");
+        return ERROR_AT_LINE(params->x.line_number, "OUT OF MEMORY");
     }
     cmd->type = GFX_TEXT;
     cmd->x = x;
@@ -101,20 +100,19 @@ error_t gfx_text_command_new(gfx_command_t** out_cmd, struct text_params* params
     return SUCCESS();
 }
 
-error_t gfx_circle_command_new(gfx_command_t** out_cmd, struct circle_params* params, symbol_entry_t* symbols) {
+error_t gfx_circle_command_new(gfx_command_t** out_cmd, circle_stmt_t* params, symbol_entry_t* symbols) {
     int32_t x, y, radius, stroke, fill;
-    bool with_fill = params->fill != NULL;
-    CHECK_ERR(eval_expression_to_int(&x, params->x, symbols));
-    CHECK_ERR(eval_expression_to_int(&y, params->y, symbols));
-    CHECK_ERR(eval_expression_to_int(&radius, params->radius, symbols));
-    CHECK_ERR(eval_expression_to_int(&stroke, params->stroke, symbols));
-    if (with_fill) {
-        CHECK_ERR(eval_expression_to_int(&fill, params->fill, symbols));
+    CHECK_ERR(eval_expression_to_int(&x, &params->x, symbols));
+    CHECK_ERR(eval_expression_to_int(&y, &params->y, symbols));
+    CHECK_ERR(eval_expression_to_int(&radius, &params->radius, symbols));
+    CHECK_ERR(eval_expression_to_int(&stroke, &params->stroke, symbols));
+    if (params->filled) {
+        CHECK_ERR(eval_expression_to_int(&fill, &params->fill, symbols));
     }
 
     gfx_circle_command_t* cmd = arena_alloc(sizeof(gfx_circle_command_t));
     if (cmd == NULL) {
-        return ERROR_AT_LINE(params->x->line_number, "OUT OF MEMORY");
+        return ERROR_AT_LINE(params->x.line_number, "OUT OF MEMORY");
     }
     cmd->type = GFX_CIRCLE;
     cmd->cx = x;
@@ -122,7 +120,7 @@ error_t gfx_circle_command_new(gfx_command_t** out_cmd, struct circle_params* pa
     cmd->radius = radius;
     cmd->stroke = COLOR_FROM_PALETTE(stroke);
     cmd->fill = COLOR_FROM_PALETTE(fill);
-    cmd->filled = with_fill;
+    cmd->filled = params->filled;
     *out_cmd = (gfx_command_t*)cmd;
     return SUCCESS();
 }
@@ -138,7 +136,7 @@ void gfx_command_list_execute(list_t* commands) {
                 handle_text((gfx_text_command_t*)cmd);
                 break;
             case GFX_CIRCLE:
-                handle_circle((gfx_circle_command_t *)cmd);
+                handle_circle((gfx_circle_command_t*)cmd);
                 break;
             default:
                 prg32_debug("UNKNOWN gfx command type: %d", cmd->type);

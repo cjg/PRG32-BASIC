@@ -117,83 +117,64 @@ error_t interpreter_update(interpreter_t* interpreter) {
                 return SUCCESS();
             case NODE_TEXT: {
                 gfx_command_t* cmd;
-                CHECK_ERR(gfx_text_command_new(&cmd, &interpreter->program_counter->data.text,
+                CHECK_ERR(gfx_text_command_new(&cmd, (text_stmt_t*)interpreter->program_counter->data,
                                                interpreter->symbol_table.symbols));
                 list_push_back(interpreter->draw_commands, cmd);
             } break;
             case NODE_CIRCLE: {
                 gfx_command_t* cmd;
-                CHECK_ERR(gfx_circle_command_new(&cmd, &interpreter->program_counter->data.circle,
+                CHECK_ERR(gfx_circle_command_new(&cmd, (circle_stmt_t*)interpreter->program_counter->data,
                                                  interpreter->symbol_table.symbols));
                 list_push_back(interpreter->draw_commands, cmd);
             } break;
             case NODE_ASSIGN: {
-                bool is_array = interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
-                                        .val.type == VAL_ARRAY;
+                assign_stmt_t* assign = (assign_stmt_t*)interpreter->program_counter->data;
+                bool is_array = interpreter->symbol_table.symbols[assign->var_slot].val.type == VAL_ARRAY;
                 if (is_array) {
-                    if (interpreter->program_counter->data.assign.index == NULL) {
-                        return ERROR_AT_LINE(interpreter->program_counter->line_number, "ASSIGNING SCALAR TO ARRAY");
+                    if (assign->index == NULL) {
+                        return ERROR(interpreter->program_counter, "ASSIGNING SCALAR TO ARRAY");
                     }
-                } else if (interpreter->program_counter->data.assign.index != NULL) {
-                    return ERROR_AT_LINE(interpreter->program_counter->line_number, "NOT AN ARRAY");
+                } else if (assign->index != NULL) {
+                    return ERROR(interpreter->program_counter, "NOT AN ARRAY");
                 }
 
                 runtime_val_t index;
-                if (interpreter->program_counter->data.assign.index != NULL) {
-                    error_t err = eval_expression(interpreter->program_counter->data.assign.index, &index,
-                                                  interpreter->symbol_table.symbols);
-                    if (err.is_error) {
-                        return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
-                    }
-
+                if (assign->index != NULL) {
+                    CHECK_ERR(eval_expression(assign->index, &index, interpreter->symbol_table.symbols));
                     if (index.type != VAL_INT) {
-                        return ERROR_AT_LINE(interpreter->program_counter->line_number, "INVALID TYPE FOR INDEX");
+                        return ERROR(interpreter->program_counter, "INVALID TYPE FOR INDEX");
                     }
                 }
 
                 runtime_val_t val;
-                error_t err = eval_expression(interpreter->program_counter->data.assign.expr, &val,
-                                              interpreter->symbol_table.symbols);
-                if (err.is_error) {
-                    prg32_debug("Error evaluating expression: %s", err.message);
-                    return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
-                }
+                CHECK_ERR(eval_expression(&assign->expr, &val, interpreter->symbol_table.symbols));
                 if (is_array) {
                     if (index.data.int_val >=
-                        interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
-                                .val.data.array_val.size) {
-                        return ERROR_AT_LINE(interpreter->program_counter->line_number, "INDEX OUT OF BOUND");
+                        interpreter->symbol_table.symbols[assign->var_slot].val.data.array_val.size) {
+                        return ERROR(interpreter->program_counter, "INDEX OUT OF BOUND");
                     }
-                    if (interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
-                                .val.type == VAL_STR) {
-                        arena_free(interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
-                                           .val.data.str_val);
+                    if (interpreter->symbol_table.symbols[assign->var_slot].val.type == VAL_STR) {
+                        arena_free(interpreter->symbol_table.symbols[assign->var_slot].val.data.str_val);
                     }
-                    interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
-                            .val.data.array_val.items[index.data.int_val] = val;
+                    interpreter->symbol_table.symbols[assign->var_slot].val.data.array_val.items[index.data.int_val] =
+                            val;
                 } else {
-                    if (interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
-                                .val.type == VAL_STR) {
-                        arena_free(interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot]
-                                           .val.data.str_val);
+                    if (interpreter->symbol_table.symbols[assign->var_slot].val.type == VAL_STR) {
+                        arena_free(interpreter->symbol_table.symbols[assign->var_slot].val.data.str_val);
                     }
-                    interpreter->symbol_table.symbols[interpreter->program_counter->data.assign.var_slot].val = val;
+                    interpreter->symbol_table.symbols[assign->var_slot].val = val;
                 }
             } break;
             case NODE_WHILE: {
+                while_stmt_t* while_stmt = (while_stmt_t*)interpreter->program_counter->data;
                 runtime_val_t cond;
-                error_t err = eval_expression(interpreter->program_counter->data.while_stmt.cond, &cond,
-                                              interpreter->symbol_table.symbols);
-                if (err.is_error) {
-                    return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
-                }
+                CHECK_ERR(eval_expression(&while_stmt->cond, &cond, interpreter->symbol_table.symbols));
                 if (cond.type != VAL_INT) {
-                    return ERROR_AT_LINE(interpreter->program_counter->line_number,
-                                         "WHILE CONDITION MUST BE AN INTEGER");
+                    return ERROR(interpreter->program_counter, "WHILE CONDITION MUST BE AN INTEGER");
                 }
                 if (cond.data.int_val != 0) {
-                    if (interpreter->program_counter->data.while_stmt.body) {
-                        interpreter->program_counter = interpreter->program_counter->data.while_stmt.body;
+                    if (while_stmt->body) {
+                        interpreter->program_counter = while_stmt->body;
                         continue;
                     }
                 }
@@ -201,32 +182,26 @@ error_t interpreter_update(interpreter_t* interpreter) {
             }
             case NODE_IF: {
                 runtime_val_t cond;
-                error_t err = eval_expression(interpreter->program_counter->data.if_stmt.cond, &cond,
-                                              interpreter->symbol_table.symbols);
-                if (err.is_error) {
-                    return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
-                }
+                if_stmt_t* if_stmt = (if_stmt_t*)interpreter->program_counter->data;
+                CHECK_ERR(eval_expression(&if_stmt->cond, &cond, interpreter->symbol_table.symbols));
                 if (cond.type != VAL_INT) {
-                    return ERROR_AT_LINE(interpreter->program_counter->line_number, "IF CONDITION MUST BE AN INTEGER");
+                    return ERROR(interpreter->program_counter, "IF CONDITION MUST BE AN INTEGER");
                 }
                 if (cond.data.int_val != 0) {
-                    if (interpreter->program_counter->data.if_stmt.then_body) {
-                        interpreter->program_counter = interpreter->program_counter->data.if_stmt.then_body;
+                    if (if_stmt->then_body) {
+                        interpreter->program_counter = if_stmt->then_body;
                         continue;
                     }
-                } else if (interpreter->program_counter->data.if_stmt.else_body) {
-                    interpreter->program_counter = interpreter->program_counter->data.if_stmt.else_body;
+                } else if (if_stmt->else_body) {
+                    interpreter->program_counter = if_stmt->else_body;
                     continue;
                 }
                 break;
             }
             case NODE_EVAL: {
                 runtime_val_t out_val;
-                error_t err = eval_expression(interpreter->program_counter->data.eval.expr, &out_val,
-                                              interpreter->symbol_table.symbols);
-                if (err.is_error) {
-                    return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
-                }
+                eval_stmt_t* eval = (eval_stmt_t*)interpreter->program_counter->data;
+                CHECK_ERR(eval_expression(&eval->expr, &out_val, interpreter->symbol_table.symbols));
                 if (out_val.type == VAL_STR) {
                     arena_free(out_val.data.str_val);
                 }
@@ -269,7 +244,8 @@ error_t interpreter_draw(interpreter_t* interpreter) {
             } break;
             case NODE_PRINT: {
                 runtime_val_t val;
-                expr_node_t* curr = interpreter->program_counter->data.print_stmt.expr;
+                print_stmt_t* print = (print_stmt_t*)interpreter->program_counter->data;
+                expr_node_t* curr = print->expr;
                 while (curr) {
                     error_t err = eval_expression(curr, &val, interpreter->symbol_table.symbols);
                     if (err.is_error) {
@@ -289,13 +265,15 @@ error_t interpreter_draw(interpreter_t* interpreter) {
                 }
                 console_print_nl();
             } break;
-            case NODE_INPUT:
-                input_handler_begin(&interpreter->input_handler, interpreter->program_counter->data.input_stmt.prompt,
-                                    interpreter->program_counter->data.input_stmt.var_slot,
+            case NODE_INPUT: {
+                input_stmt_t* input = (input_stmt_t*)interpreter->program_counter->data;
+                input_handler_begin(&interpreter->input_handler, input->prompt, input->var_slot,
                                     interpreter->program_counter->line_number, interpreter->symbol_table.symbols);
                 // I don't know ... advancing the PC while still executing the instruction ...
                 interpreter->program_counter = advance_pc(interpreter->program_counter);
+
                 return SUCCESS();
+            }
             default:
                 // switch to logic phase
                 return SUCCESS();

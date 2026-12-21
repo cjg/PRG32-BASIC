@@ -66,7 +66,7 @@ typedef struct {
     token_type_t type;
     const char* start;  // pointer to start of token in source buffer
     size_t length;      // length of token
-    uint32_t line;      // source line number for error diagnostics, starting from 1
+    uint32_t line_number;      // source line number for error diagnostics, starting from 1
 } token_t;
 
 //
@@ -76,7 +76,7 @@ typedef struct {
     const char* src;  // source text buffer
     size_t len;       // source text buffer length
     size_t pos;       // current scanning index
-    uint32_t line;    // current line number, starting from 1
+    uint32_t line_number;    // current line number, starting from 1
 } lexer_t;
 
 //

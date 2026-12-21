@@ -25,13 +25,13 @@ typedef enum {
     NODE_EVAL,
     NODE_TEXT,
     NODE_CIRCLE
-} __attribute__((__packed__)) statement_type_t;
+} statement_type_t;
 
 //
 // Expression type classification
 //
 typedef enum {
-    EXPR_INT_LITERAL = 0,
+    EXPR_INT_LITERAL = 666,
     EXPR_REAL_LITERAL,
     EXPR_STR_LITERAL,
     EXPR_VARIABLE,
@@ -40,13 +40,13 @@ typedef enum {
     EXPR_CALL,
     EXPR_INKEY,
     EXPR_ARRAY_DEREF
-} __attribute__((__packed__)) expression_type_t;
+} expression_type_t;
 
 //
 // Expression AST node structure
 //
 typedef struct expr_node expr_node_t;
-typedef struct __attribute__((packed)) expr_node {
+typedef struct expr_node {
     uint16_t line_number;
     expr_node_t* next;  // single-linked list of expressions, for print and args
     expression_type_t type;
@@ -76,57 +76,68 @@ typedef struct __attribute__((packed)) expr_node {
     } data;
 } expr_node_t;
 
+struct ast_node;
+typedef struct ast_node ast_node_t;
+
+typedef struct {
+    uint8_t var_slot;
+    expr_node_t expr;
+    // index is used when the variable is an array x(i) =
+    expr_node_t* index;
+} assign_stmt_t;
+
+typedef struct {
+    expr_node_t* expr;
+} print_stmt_t;
+
+typedef struct {
+    expr_node_t* prompt;
+    uint8_t var_slot;
+} input_stmt_t;
+
+typedef struct {
+    expr_node_t cond;
+    ast_node_t* body;
+} while_stmt_t;
+
+typedef struct {
+    expr_node_t cond;
+    ast_node_t* then_body;
+    ast_node_t* else_body;
+} if_stmt_t;
+
+typedef struct {
+    expr_node_t expr;
+} eval_stmt_t;
+
+typedef struct {
+    expr_node_t x;
+    expr_node_t y;
+    expr_node_t text;
+    expr_node_t color;
+    expr_node_t background;
+    bool with_background;
+} text_stmt_t;
+
+typedef struct {
+    expr_node_t x;
+    expr_node_t y;
+    expr_node_t radius;
+    expr_node_t stroke;
+    expr_node_t fill;
+    bool filled;
+} circle_stmt_t;
+
 //
 //  Statement AST node structures
 //
 typedef struct ast_node ast_node_t;
 struct ast_node {
+    void* data;
     statement_type_t type;
     ast_node_t* next;
     ast_node_t* parent;
     uint16_t line_number;
-
-    union {
-        struct {
-            uint8_t var_slot;
-            expr_node_t* expr;
-            // index is used when the variable is an array x(i) =
-            expr_node_t* index;
-        } assign;
-        struct {
-            expr_node_t* expr;
-        } print_stmt;
-        struct {
-            expr_node_t* prompt;
-            uint8_t var_slot;
-        } input_stmt;
-        struct {
-            expr_node_t* cond;
-            ast_node_t* body;
-        } while_stmt;
-        struct {
-            expr_node_t* cond;
-            ast_node_t* then_body;
-            ast_node_t* else_body;
-        } if_stmt;
-        struct {
-            expr_node_t* expr;
-        } eval;
-        struct text_params {
-            expr_node_t* x;
-            expr_node_t* y;
-            expr_node_t* text;
-            expr_node_t* color;
-            expr_node_t* background;
-        } text;
-        struct circle_params {
-            expr_node_t* x;
-            expr_node_t* y;
-            expr_node_t* radius;
-            expr_node_t* stroke;
-            expr_node_t* fill;
-        } circle;
-    } data;
 };
 
 #endif  // PRG32_BASIC_AST_H
