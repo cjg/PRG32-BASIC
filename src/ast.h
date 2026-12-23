@@ -7,6 +7,7 @@
 #ifndef PRG32_BASIC_AST_H
 #define PRG32_BASIC_AST_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "qnum.h"
@@ -25,7 +26,8 @@ typedef enum {
     NODE_EVAL,
     NODE_TEXT,
     NODE_CIRCLE,
-    NODE_PSET
+    NODE_PSET,
+    NODE_TRI
 } statement_type_t;
 
 //
@@ -138,6 +140,18 @@ typedef struct {
     expr_node_t y;
     expr_node_t color;
 } pset_stmt_t;
+
+typedef struct {
+    expr_node_t x1;
+    expr_node_t y1;
+    expr_node_t x2;
+    expr_node_t y2;
+    expr_node_t x3;
+    expr_node_t y3;
+    expr_node_t stroke;
+    expr_node_t fill;
+    bool filled;
+} tri_stmt_t;
 
 //
 //  Statement AST node structures

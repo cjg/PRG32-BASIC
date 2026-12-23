@@ -30,6 +30,7 @@ static token_type_t get_keyword_type(const char* str, size_t len) {
         if (strncasecmp(str, "END", 3) == 0) return TOKEN_KW_END;
         if (strncasecmp(str, "DIM", 3) == 0) return TOKEN_KW_DIM;
         if (strncasecmp(str, "MOD", 3) == 0) return TOKEN_MOD;
+        if (strncasecmp(str, KEYWORD_TEXT(KW_TRI), 3) == 0) return TOKEN_KW_TRI;
     } else if (len == 4) {
         if (strncasecmp(str, "THEN", 4) == 0) return TOKEN_KW_THEN;
         if (strncasecmp(str, "ELSE", 4) == 0) return TOKEN_KW_ELSE;

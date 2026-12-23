@@ -49,6 +49,21 @@ typedef struct {
     uint16_t color;
 } gfx_pset_command_t;
 
+typedef struct {
+    gfx_command_type_t type;
+
+    int16_t x1;
+    int16_t y1;
+    int16_t x2;
+    int16_t y2;
+    int16_t x3;
+    int16_t y3;
+
+    uint16_t fill;
+    uint16_t stroke;
+    bool filled;
+} gfx_tri_command_t;
+
 static const uint16_t palette16_rgb565[16] = {
         0x0000, /*  0: Black         */
         0x0015, /*  1: Blue          */
@@ -72,6 +87,7 @@ static const uint16_t palette16_rgb565[16] = {
 
 static void handle_text(gfx_text_command_t* cmd);
 static void handle_circle(gfx_circle_command_t* cmd);
+static void handle_tri(gfx_tri_command_t* tri);
 static void hline(int from, int to, int y, uint32_t color);
 
 error_t gfx_clear_command_new(gfx_command_t** out_cmd, cls_stmt_t* params, symbol_entry_t symbols[BASIC_MAX_VARS]) {
@@ -163,6 +179,37 @@ error_t gfx_pset_command_new(gfx_command_t** out_cmd, pset_stmt_t* params, symbo
     return SUCCESS();
 }
 
+error_t gfx_tri_command_new(gfx_command_t** out_cmd, tri_stmt_t* params, symbol_entry_t* symbols) {
+    int32_t x1, y1, x2, y2, x3, y3, stroke, fill;
+    CHECK_ERR(eval_expression_to_int(&x1, &params->x1, symbols));
+    CHECK_ERR(eval_expression_to_int(&y1, &params->y1, symbols));
+    CHECK_ERR(eval_expression_to_int(&x2, &params->x2, symbols));
+    CHECK_ERR(eval_expression_to_int(&y2, &params->y2, symbols));
+    CHECK_ERR(eval_expression_to_int(&x3, &params->x3, symbols));
+    CHECK_ERR(eval_expression_to_int(&y3, &params->y3, symbols));
+    CHECK_ERR(eval_expression_to_int(&stroke, &params->stroke, symbols));
+    if (params->filled) {
+        CHECK_ERR(eval_expression_to_int(&fill, &params->fill, symbols));
+    }
+
+    gfx_tri_command_t* cmd = arena_alloc(sizeof(gfx_tri_command_t));
+    if (cmd == NULL) {
+        return ERROR_AT_LINE(params->x1.line_number, "OUT OF MEMORY");
+    }
+    cmd->type = GFX_TRI;
+    cmd->x1 = x1;
+    cmd->y1 = y1;
+    cmd->x2 = x2;
+    cmd->y2 = y2;
+    cmd->x3 = x3;
+    cmd->y3 = y3;
+    cmd->stroke = COLOR_FROM_PALETTE(stroke);
+    cmd->fill = COLOR_FROM_PALETTE(fill);
+    cmd->filled = params->filled;
+    *out_cmd = (gfx_command_t*)cmd;
+    return SUCCESS();
+}
+
 void gfx_command_list_execute(list_t* commands) {
     gfx_command_t* cmd;
     while ((cmd = list_pop_front(commands)) != NULL) {
@@ -180,6 +227,9 @@ void gfx_command_list_execute(list_t* commands) {
                 gfx_pset_command_t* pset_cmd = (gfx_pset_command_t*)cmd;
                 prg32_gfx_pixel(pset_cmd->x, pset_cmd->y, pset_cmd->color);
             } break;
+            case GFX_TRI:
+                handle_tri((gfx_tri_command_t*)cmd);
+                break;
             default:
                 prg32_debug("UNKNOWN gfx command type: %d", cmd->type);
                 break;
@@ -245,7 +295,86 @@ static void handle_circle(gfx_circle_command_t* cmd) {
     }
 }
 
+void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color) {
+    int32_t dx = abs(x1 - x0), sx = (x0 < x1) ? 1 : -1;
+    int32_t dy = -abs(y1 - y0), sy = (y0 < y1) ? 1 : -1;
+    int32_t err = dx + dy;
+
+    while (1) {
+        prg32_gfx_pixel(x0, y0, color);
+        if (x0 == x1 && y0 == y1) break;
+        int32_t e2 = 2 * err;
+        if (e2 >= dy) {
+            err += dy;
+            x0 += sx;
+        }
+        if (e2 <= dx) {
+            err += dx;
+            y0 += sy;
+        }
+    }
+}
+
+void handle_tri(gfx_tri_command_t* tri) {
+    int x1 = tri->x1;
+    int y1 = tri->y1;
+    int x2 = tri->x2;
+    int y2 = tri->y2;
+    int x3 = tri->x3;
+    int y3 = tri->y3;
+
+    if (tri->filled) {
+        /* Sort vertices by Y ascending (y1 <= y2 <= y3) */
+        if (y1 > y2) {
+            int32_t t = y1;
+            y1 = y2;
+            y2 = t;
+            t = x1;
+            x1 = x2;
+            x2 = t;
+        }
+        if (y2 > y3) {
+            int32_t t = y2;
+            y2 = y3;
+            y3 = t;
+            t = x2;
+            x2 = x3;
+            x3 = t;
+        }
+        if (y1 > y2) {
+            int32_t t = y1;
+            y1 = y2;
+            y2 = t;
+            t = x1;
+            x1 = x2;
+            x2 = t;
+        }
+
+        int32_t total_h = y3 - y1;
+        if (total_h > 0) {
+            for (int32_t y = y1; y <= y3; y++) {
+                bool second_half = (y > y2) || (y2 == y1);
+                int32_t seg_h = second_half ? (y3 - y2) : (y2 - y1);
+                if (seg_h == 0) continue;
+
+                int32_t ax = x1 + ((x3 - x1) * (y - y1)) / total_h;
+                int32_t bx = second_half ? x2 + ((x3 - x2) * (y - y2)) / seg_h : x1 + ((x2 - x1) * (y - y1)) / seg_h;
+                hline(ax, bx, y, tri->fill);
+            }
+        }
+    }
+
+    line(x1, y1, x2, y2, tri->stroke);
+    line(x2, y2, x3, y3, tri->stroke);
+    line(x3, y3, x1, y1, tri->stroke);
+}
+
 static void hline(int from, int to, int y, uint32_t color) {
+    if (to < from) {
+        int tmp = to;
+        to = from;
+        from = tmp;
+    }
     for (int x = from; x <= to; x++) {
         prg32_gfx_pixel(x, y, color);
     }

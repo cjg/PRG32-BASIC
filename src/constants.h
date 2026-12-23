@@ -17,7 +17,8 @@
     X(KW_WHILE, "WHILE", 23) \
     X(KW_INPUT, "INPUT", 29) \
     X(KW_CLS, "CLS", 35)     \
-    X(KW_PSET, "PSET", 39)
+    X(KW_PSET, "PSET", 39)   \
+    X(KW_TRI, "TRI", 44)
 
 enum {
 #define KW_ENUM_ID(id, str, offset) id,

@@ -761,6 +761,45 @@ parse_statement_next:
         return SUCCESS();
     }
 
+    // TRI x1, y1, x2, y2, x3, y3, stroke[, fill]
+    if (parser->current.type == TOKEN_KW_TRI) {
+        parser_advance(parser);
+
+        tri_stmt_t* stmt;
+        CHECK_ERR(alloc_ast_node_data((void**)&stmt, *node, NODE_TRI, sizeof(tri_stmt_t)));
+
+        CHECK_ERR(parse_expression(parser, &stmt->x1));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->y1));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->x2));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->y2));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->x3));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->y3));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->stroke));
+
+        // optional fill
+        if (parser->current.type == TOKEN_COMMA) {
+            stmt->filled = true;
+            parser_advance(parser);
+            CHECK_ERR(parse_expression(parser, &stmt->fill));
+        } else {
+            stmt->filled = false;
+        }
+
+        return SUCCESS();
+    }
+
     prg32_debug("Unexpected token, type: %d", parser->current.type);
 
     return ERROR_AT_LINE(parser->current.line_number, "UNEXPECTED TOKEN");
