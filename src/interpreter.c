@@ -290,7 +290,6 @@ error_t interpreter_draw(interpreter_t* interpreter) {
             }
             default:
                 // switch to logic phase
-                prg32_debug("Updated complted in %u", prg32_ticks_ms() - now);
                 return SUCCESS();
         }
         interpreter->program_counter = advance_pc(interpreter->program_counter);

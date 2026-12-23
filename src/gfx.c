@@ -33,8 +33,18 @@ static const uint16_t palette16_rgb565[16] = {
         0xFFFF  /* 15: White         */
 };
 
-#define COLOR_FROM_PALETTE(c) (c) 
-//(((c) >= 0 && (c) < 16) ? palette16_rgb565[(c)] : (c))
+#ifdef PRG32_HOST_SIM
+#define COLOR_FROM_PALETTE(c) (((c) >= 0 && (c) < 16) ? palette16_rgb565[(c)] : (c))
+#define FB_TYPE uint16_t
+#else
+#define COLOR_FROM_PALETTE(c) (c)
+#define FB_TYPE uint8_t
+static inline const uint16_t* get_tagged_fb_ptr(prg32_indexed_sprite_t* fb_sprite) {
+    return (const uint16_t*)((uintptr_t)fb_sprite | (uintptr_t)1u);
+}
+#endif
+
+static FB_TYPE* fb;
 
 // static void handle_text(gfx_text_command_t* cmd);
 static void handle_circle(int32_t cx, int32_t cy, int32_t radius, uint16_t stroke, bool filled, uint16_t fill);
@@ -48,12 +58,10 @@ static void vline(int x, int from, int to, uint32_t color);
 static void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color);
 static void text8(int x, int y, const char* s, uint16_t fg, uint16_t bg);
 
-static uint8_t* fb;
-
 #define PSET(x, y, c) \
     (((x) >= 0 && (x) < PRG32_GAME_W && (y) >= 0 && (y) < PRG32_GAME_H) ? fb[(y) * PRG32_GAME_W + (x)] = (c) : (void)c)
 
-void gfx_init() { fb = (uint8_t*)mem_get_fb(); }
+void gfx_init() { fb = (FB_TYPE*)mem_get_fb(); }
 
 error_t gfx_clear_command_new(cls_stmt_t* params, symbol_entry_t* symbols) {
     int32_t color = COL_BG;
@@ -180,12 +188,10 @@ error_t gfx_line_command_new(line_stmt_t* params, symbol_entry_t* symbols) {
     return SUCCESS();
 }
 
-static inline const uint16_t *get_tagged_fb_ptr(prg32_indexed_sprite_t *fb_sprite) {
-    return (const uint16_t *)((uintptr_t)fb_sprite | (uintptr_t)1u);
-}
-
 void gfx_flush() {
-    uint32_t start = prg32_ticks_ms();
+#ifdef PRG32_HOST_SIM
+prg32_sprite_draw_frame(0, 0, PRG32_GAME_W, PRG32_GAME_H, fb, 0, 666);
+#else
     prg32_indexed_sprite_t __attribute__((aligned(4))) fb_sprite = {
             .pixels = (const uint8_t*)fb,
             .palette = palette16_rgb565,
@@ -197,7 +203,7 @@ void gfx_flush() {
             .transparent_index = -1 /* No transparent color (all 16 colors opaque) */
     };
     prg32_sprite_draw_frame(0, 0, PRG32_GAME_W, PRG32_GAME_H, get_tagged_fb_ptr(&fb_sprite), 0, 666);
-    prg32_debug("GFX commands in %u", prg32_ticks_ms() - start);
+#endif
 }
 
 static void handle_circle(int32_t cx, int32_t cy, int32_t radius, uint16_t stroke, bool filled, uint16_t fill) {
