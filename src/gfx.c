@@ -5,6 +5,7 @@
 #include "gfx.h"
 
 #include <prg32.h>
+#include <stdint.h>
 
 #include "arena.h"
 #include "ast.h"
@@ -12,6 +13,12 @@
 #include "error.h"
 #include "expression.h"
 #include "list.h"
+
+typedef struct {
+    gfx_command_type_t type;
+
+    uint16_t color;
+} gfx_clear_command_t;
 
 typedef struct {
     gfx_command_type_t type;
@@ -59,13 +66,19 @@ static void handle_text(gfx_text_command_t* cmd);
 static void handle_circle(gfx_circle_command_t* cmd);
 static void hline(int from, int to, int y, uint32_t color);
 
-error_t gfx_clear_command_new(gfx_command_t** out_cmd) {
-    gfx_command_t* cmd = arena_alloc(sizeof(gfx_text_command_t));
+error_t gfx_clear_command_new(gfx_command_t** out_cmd, cls_stmt_t* params, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+    gfx_clear_command_t* cmd = arena_alloc(sizeof(gfx_clear_command_t));
     if (cmd == NULL) {
         return ERROR_AT_LINE(0, "OUT OF MEMORY");
     }
     cmd->type = GFX_CLEAR;
-    *out_cmd = cmd;
+    cmd->color = COL_BG;
+    if (params->color != NULL) {
+        int32_t color = COL_BG;
+        CHECK_ERR(eval_expression_to_int(&color, params->color, symbols));
+        cmd->color = COLOR_FROM_PALETTE(color);
+    }
+    *out_cmd = (gfx_command_t*)cmd;
     return SUCCESS();
 }
 
@@ -130,7 +143,8 @@ void gfx_command_list_execute(list_t* commands) {
     while ((cmd = list_pop_front(commands)) != NULL) {
         switch (cmd->type) {
             case GFX_CLEAR:
-                prg32_gfx_clear(COL_BG);
+                // prg32_debug("color: %d", ((gfx_clear_command_t*)cmd)->color);
+                prg32_gfx_clear(((gfx_clear_command_t*)cmd)->color);
                 break;
             case GFX_TEXT:
                 handle_text((gfx_text_command_t*)cmd);

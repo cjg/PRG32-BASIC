@@ -128,6 +128,10 @@ typedef struct {
     bool filled;
 } circle_stmt_t;
 
+typedef struct {
+    expr_node_t* color;
+} cls_stmt_t;
+
 //
 //  Statement AST node structures
 //

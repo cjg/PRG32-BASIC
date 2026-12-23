@@ -594,7 +594,14 @@ parse_statement_next:
 
     if (parser->current.type == TOKEN_KW_CLS) {
         parser_advance(parser);
-        (*node)->type = NODE_CLS;
+        cls_stmt_t* cls;
+        CHECK_ERR(alloc_ast_node_data((void**)&cls, *node, NODE_CLS, sizeof(cls_stmt_t)));
+        // CLS might have a color next
+        if (parser->current.type != TOKEN_NEWLINE && parser->current.type != TOKEN_EOF) {
+            cls->color = arena_alloc(sizeof(expr_node_t));
+            CHECK_OOM_ERROR(cls->color, &parser->current);
+            CHECK_ERR(parse_expression(parser, cls->color));
+        }
         return SUCCESS();
     }
 

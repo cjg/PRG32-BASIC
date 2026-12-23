@@ -239,7 +239,8 @@ error_t interpreter_draw(interpreter_t* interpreter) {
                 gfx_command_list_execute(interpreter->draw_commands);
                 latest_flush = prg32_ticks_ms();
                 gfx_command_t* cmd;
-                CHECK_ERR(gfx_clear_command_new(&cmd));
+                CHECK_ERR(gfx_clear_command_new(&cmd, (cls_stmt_t*)interpreter->program_counter->data,
+                                                interpreter->symbol_table.symbols));
                 list_push_back(interpreter->draw_commands, cmd);
             } break;
             case NODE_PRINT: {

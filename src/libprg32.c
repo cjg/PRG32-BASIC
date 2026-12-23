@@ -162,7 +162,7 @@ void* handle_events(void* p) {
             if (e.type == 0x400) {
                 continue;
             }
-            printf("SDL EVENT: 0x%x\n", e.type);
+            // printf("SDL EVENT: 0x%x\n", e.type);
             if (e.type == SDL_EVENT_KEY_UP) {
                 uint16_t key = 0;
                 if (e.key.key >= ' ' && e.key.key <= '~') {
