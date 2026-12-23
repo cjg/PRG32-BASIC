@@ -4,10 +4,9 @@
 
 #include "symbol_table.h"
 
+#include <prg32.h>
 #include <stdbool.h>
 #include <string.h>
-
-#include "prg32.h"
 
 void symbol_table_init(symbol_table_t* table) {
     table->symbol_count = 0;

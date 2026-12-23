@@ -304,7 +304,7 @@ bool builtin_lookup_function(builtin_spec_t* spec, const char* name) {
         }
         if (strncasecmp(name, "COS", len) == 0) {
             spec->num_args = 1;
-            spec->execute = builtin_sin;
+            spec->execute = builtin_cos;
             return true;
         }
         if (strncasecmp(name, "STR", len) == 0) {

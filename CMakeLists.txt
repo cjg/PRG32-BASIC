@@ -1,19 +1,5 @@
-cmake_minimum_required(VERSION 3.15)
-
-set(CMAKE_SYSTEM_NAME Linux)
-set(CMAKE_SYSTEM_PROCESSOR i686)
-
-set(CMAKE_C_FLAGS_INIT "-m32")
-set(CMAKE_CXX_FLAGS_INIT "-m32")
-set(CMAKE_EXE_LINKER_FLAGS_INIT "-m32")
-set(CMAKE_SHARED_LINKER_FLAGS_INIT "-m32")
-
-project(prg32_basic C)
-
-set_property(GLOBAL PROPERTY FIND_LIBRARY_USE_LIB32_PATHS TRUE)
-set_property(GLOBAL PROPERTY FIND_LIBRARY_USE_LIB64_PATHS FALSE)
-
-find_package(SDL3 REQUIRED)
+cmake_minimum_required(VERSION 3.20)
+project(prg32-basic C ASM)
 
 if (NOT DEFINED ENV{PRG32_HOME})
   message(SEND_ERROR "PRG32_HOME not set")
@@ -78,40 +64,116 @@ add_custom_command(
   COMMAND cp "${PROJECT_BINARY_DIR}/kgflags/kgflags.h" "${PROJECT_SOURCE_DIR}/src"
 )
 
-if (NOT DEFINED ENV{ESP_PYTHON})
-  message(WARNING "ESP SDK not initialized, I won't be able to build cartridge")
+# Native Linux Host Simulator (SDL3)
+if("${CMAKE_SYSTEM_PROCESSOR}" MATCHES "i686")
+  message("Building for host")
+  find_package(SDL3 REQUIRED)
+
+  add_executable(prg32-basic
+        ${SOURCE_FILES}
+        src/main.c
+        src/rpa_queue.c
+        src/kgflags.h
+        src/libprg32.c
+    )
+
+  target_compile_definitions(prg32-basic PRIVATE PRG32_HOST_SIM=1 _BSD_SOURCE)
+
+  target_include_directories(prg32-basic PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${PRG32_HOME}/components/prg32/include"
+        "${PRG32_HOME}/components/prg32_audio/include"
+    )
+
+  target_compile_options(prg32-basic PRIVATE
+        -std=c11 -O2 -g -Wall -Wextra
+    )
+
+  target_link_libraries(prg32-basic ${SDL3_LIBRARIES} m)
+
+  # ==============================================================================
+  # TARGET 2: ESP32-P4 .prg32 Cartridge
+  # ==============================================================================
 else()
-  set(PYTHON_EXE "$ENV{IDF_PYTHON_ENV_PATH}/bin/$ENV{ESP_PYTHON}")
+  set(MARCH "rv32imafc_zicsr_zifencei")
+  set(MABI  "ilp32f")
+
+  set(STUBS_S "${CMAKE_CURRENT_BINARY_DIR}/portable_stubs.S")
+  set(CART_LD "${CMAKE_CURRENT_BINARY_DIR}/prg32_cart.ld")
 
   add_custom_command(
-    OUTPUT ${PROJECT_BINARY_DIR}/basic.prg32
-    DEPENDS hacks/build-cartridge.py ${PROJECT_SOURCE_DIR}/src/qnum.h ${PROJECT_SOURCE_DIR}/src/easy_memory.h
-    COMMAND ${PYTHON_EXE} -u ${PROJECT_SOURCE_DIR}/hacks/build-cartridge.py ${PROJECT_SOURCE_DIR} ${PROJECT_BINARY_DIR}
+        OUTPUT "${STUBS_S}"
+        COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/hacks/gen_stubs.py"
+                --prg32-root "${PRG32_HOME}"
+                --init basic_init --update basic_update --draw basic_draw
+                --out "${STUBS_S}"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/hacks/gen_stubs.py"
+        COMMENT "Generating PRG32 ABI assembly stubs"
+    )
+
+  add_executable(cartridge.elf
+    ${SOURCE_FILES}
+    "${STUBS_S}"
+    src/stdlib.c
+    )
+
+  add_custom_command(
+      OUTPUT "${CART_LD}"
+      COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/hacks/gen_ld.py"
+              --prg32-root "${PRG32_HOME}"
+              --entry prg32_entry_init
+              --out "${CART_LD}"
+      DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/hacks/gen_ld.py"
+      COMMENT "Generating PRG32 linker script"
   )
 
-  add_custom_target(cartridge
-    DEPENDS ${PROJECT_BINARY_DIR}/basic.prg32
-  )
+  set_property(TARGET cartridge.elf APPEND PROPERTY LINK_DEPENDS "${CART_LD}")
 
-  add_custom_target(upload-cartridge
-    DEPENDS ${PROJECT_BINARY_DIR}/basic.prg32
-    COMMAND ${PYTHON_EXE} -u ${PROJECT_SOURCE_DIR}/hacks/upload-cartridge.py ${PROJECT_BINARY_DIR}
-  )
-endif ()
+  add_custom_target(generate_cart_ld DEPENDS "${CART_LD}")
+  add_dependencies(cartridge.elf generate_cart_ld)
+  target_compile_definitions(cartridge.elf PRIVATE PRG32_TARGET_P4=1 _BSD_SOURCE)
 
-add_executable(prg32-basic
-  ${SOURCE_FILES}
-  src/main.c
-  src/rpa_queue.c
-  src/kgflags.h
-  src/libprg32.c
-)
+  target_include_directories(cartridge.elf PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${PRG32_HOME}/components/prg32/include"
+        "${PRG32_HOME}/components/prg32_audio/include"
+        "${PRG32_HOME}/main"
+    )
 
-target_link_libraries(prg32-basic ${SDL3_LIBRARIES})
+  target_compile_options(cartridge.elf PRIVATE
+        $<$<COMPILE_LANGUAGE:C>:-std=c99 -ffreestanding -fno-builtin -Os -fno-jump-tables -fno-tree-switch-conversion>
+        -march=${MARCH}
+        -mabi=${MABI}
+        -mcmodel=medany
+        -msmall-data-limit=0
+        -Wall -Wextra
+    )
 
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -g")
+  target_link_options(cartridge.elf PRIVATE
+        -nostdlib
+        -march=${MARCH}
+        -mabi=${MABI}
+        -mcmodel=medany
+        -msmall-data-limit=0
+        -Wl,--no-relax
+        -Wl,-T,${CART_LD}
+        -Wl,-Map,${CMAKE_CURRENT_BINARY_DIR}/cartridge.map
+    )
 
-target_include_directories(prg32-basic PRIVATE
-  src
-  ${PRG32_HOME}/components/prg32/include
-  ${PRG32_HOME}/components/prg32_audio/include)
+  target_link_libraries(cartridge.elf PRIVATE m gcc)
+
+  set(RAW_BIN     "${CMAKE_CURRENT_BINARY_DIR}/cartridge.bin")
+  set(FINAL_PRG32 "${CMAKE_CURRENT_BINARY_DIR}/basic.prg32")
+
+  add_custom_command(TARGET cartridge.elf POST_BUILD
+        COMMAND "${CMAKE_OBJCOPY}" -O binary $<TARGET_FILE:cartridge.elf> "${RAW_BIN}"
+        COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/hacks/pack_cart.py"
+                --prg32-root "${PRG32_HOME}"
+                --nm "${CMAKE_NM}"
+                --elf $<TARGET_FILE:cartridge.elf>
+                --bin "${RAW_BIN}"
+                --name "PRG32-BASIC"
+                --out "${FINAL_PRG32}"
+        COMMENT "Packing CART_HEADER_V2 -> ${FINAL_PRG32}"
+    )
+endif()

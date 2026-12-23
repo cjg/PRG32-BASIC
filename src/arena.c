@@ -4,10 +4,9 @@
 
 #include "arena.h"
 
+#include <prg32.h>
 #include <stdint.h>
 #include <time.h>
-
-#include "prg32.h"
 
 #define RESTORE_DEBUG 0
 
@@ -15,7 +14,7 @@
 #undef DEBUG
 #endif
 
-//#define DEBUG
+// #define DEBUG
 
 #define EASY_MEMORY_IMPLEMENTATION
 
