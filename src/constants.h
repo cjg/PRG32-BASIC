@@ -8,18 +8,19 @@
 
 #include "error.h"
 
-#define KW_LIST(X)           \
-    X(KW_PRINT, "PRINT", 0)  \
-    X(KW_IF, "IF", 6)        \
-    X(KW_THEN, "THEN", 9)    \
-    X(KW_ELSE, "ELSE", 14)   \
-    X(KW_END, "END", 19)     \
-    X(KW_WHILE, "WHILE", 23) \
-    X(KW_INPUT, "INPUT", 29) \
-    X(KW_CLS, "CLS", 35)     \
-    X(KW_PSET, "PSET", 39)   \
-    X(KW_TRI, "TRI", 44)     \
-    X(KW_ELLIPSE, "ELLIPSE", 48)
+#define KW_LIST(X)               \
+    X(KW_PRINT, "PRINT", 0)      \
+    X(KW_IF, "IF", 6)            \
+    X(KW_THEN, "THEN", 9)        \
+    X(KW_ELSE, "ELSE", 14)       \
+    X(KW_END, "END", 19)         \
+    X(KW_WHILE, "WHILE", 23)     \
+    X(KW_INPUT, "INPUT", 29)     \
+    X(KW_CLS, "CLS", 35)         \
+    X(KW_PSET, "PSET", 39)       \
+    X(KW_TRI, "TRI", 44)         \
+    X(KW_ELLIPSE, "ELLIPSE", 48) \
+    X(KW_RECT, "RECT", 56)
 
 enum {
 #define KW_ENUM_ID(id, str, offset) id,

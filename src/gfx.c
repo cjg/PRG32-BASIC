@@ -76,6 +76,18 @@ typedef struct {
     bool filled;
 } gfx_ellipse_command_t;
 
+typedef struct {
+    gfx_command_type_t type;
+
+    int16_t x;
+    int16_t y;
+    int16_t width;
+    int16_t height;
+    uint16_t fill;
+    uint16_t stroke;
+    bool filled;
+} gfx_rect_command_t;
+
 static const uint16_t palette16_rgb565[16] = {
         0x0000, /*  0: Black         */
         0x0015, /*  1: Blue          */
@@ -101,7 +113,9 @@ static void handle_text(gfx_text_command_t* cmd);
 static void handle_circle(gfx_circle_command_t* cmd);
 static void handle_tri(gfx_tri_command_t* tri);
 static void handle_ellipse(gfx_ellipse_command_t* cmd);
+static void handle_rect(gfx_rect_command_t* cmd);
 static void hline(int from, int to, int y, uint32_t color);
+static void vline(int x, int from, int to, uint32_t color);
 
 error_t gfx_clear_command_new(gfx_command_t** out_cmd, cls_stmt_t* params, symbol_entry_t symbols[BASIC_MAX_VARS]) {
     gfx_clear_command_t* cmd = arena_alloc(sizeof(gfx_clear_command_t));
@@ -250,6 +264,33 @@ error_t gfx_ellipse_command_new(gfx_command_t** out_cmd, ellipse_stmt_t* params,
     return SUCCESS();
 }
 
+error_t gfx_rect_command_new(gfx_command_t** out_cmd, rect_stmt_t* params, symbol_entry_t* symbols) {
+    int32_t x, y, w, h, stroke, fill;
+    CHECK_ERR(eval_expression_to_int(&x, &params->x, symbols));
+    CHECK_ERR(eval_expression_to_int(&y, &params->y, symbols));
+    CHECK_ERR(eval_expression_to_int(&w, &params->width, symbols));
+    CHECK_ERR(eval_expression_to_int(&h, &params->height, symbols));
+    CHECK_ERR(eval_expression_to_int(&stroke, &params->stroke, symbols));
+    if (params->filled) {
+        CHECK_ERR(eval_expression_to_int(&fill, &params->fill, symbols));
+    }
+
+    gfx_rect_command_t* cmd = arena_alloc(sizeof(gfx_rect_command_t));
+    if (cmd == NULL) {
+        return ERROR_AT_LINE(params->x.line_number, "OUT OF MEMORY");
+    }
+    cmd->type = GFX_RECT;
+    cmd->x = x;
+    cmd->y = y;
+    cmd->width = w;
+    cmd->height = h;
+    cmd->stroke = COLOR_FROM_PALETTE(stroke);
+    cmd->fill = COLOR_FROM_PALETTE(fill);
+    cmd->filled = params->filled;
+    *out_cmd = (gfx_command_t*)cmd;
+    return SUCCESS();
+}
+
 void gfx_command_list_execute(list_t* commands) {
     gfx_command_t* cmd;
     while ((cmd = list_pop_front(commands)) != NULL) {
@@ -272,6 +313,9 @@ void gfx_command_list_execute(list_t* commands) {
                 break;
             case GFX_ELLIPSE:
                 handle_ellipse((gfx_ellipse_command_t*)cmd);
+                break;
+            case GFX_RECT:
+                handle_rect((gfx_rect_command_t*)cmd);
                 break;
             default:
                 prg32_debug("UNKNOWN gfx command type: %d", cmd->type);
@@ -475,6 +519,20 @@ static void handle_ellipse(gfx_ellipse_command_t* cmd) {
     }
 }
 
+static void handle_rect(gfx_rect_command_t* cmd) {
+    if (cmd->filled) {
+        for (int y = 0; y < cmd->height; y++) {
+            hline(cmd->x, cmd->x + cmd->width, y + cmd->y, cmd->fill);
+        }
+    }
+
+    hline(cmd->x, cmd->x + cmd->width, cmd->y, cmd->stroke);
+    hline(cmd->x, cmd->x + cmd->width, cmd->y + cmd->height, cmd->stroke);
+
+    vline(cmd->x, cmd->y, cmd->y + cmd->height, cmd->stroke);
+    vline(cmd->x + cmd->width, cmd->y, cmd->y + cmd->height, cmd->stroke);
+}
+
 static void hline(int from, int to, int y, uint32_t color) {
     if (to < from) {
         int tmp = to;
@@ -482,6 +540,17 @@ static void hline(int from, int to, int y, uint32_t color) {
         from = tmp;
     }
     for (int x = from; x <= to; x++) {
+        prg32_gfx_pixel(x, y, color);
+    }
+}
+
+static void vline(int x, int from, int to, uint32_t color) {
+    if (to < from) {
+        int tmp = to;
+        to = from;
+        from = tmp;
+    }
+    for (int y = from; y <= to; y++) {
         prg32_gfx_pixel(x, y, color);
     }
 }
