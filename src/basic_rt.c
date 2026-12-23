@@ -15,11 +15,10 @@
 
 static shell_t shell;
 
-static void exit_funct(int r) {
-    (void) r;
-}
+static void exit_funct(int r) { (void)r; }
 
 void basic_init() {
+    mem_init();
     arena_init();
     shell_init(&shell, exit_funct);
     prg32_band_set_colors(0, COL_BAND_FG, COL_BAND_BG);
@@ -38,6 +37,9 @@ void basic_update() {
     prg32_band_log(log);
     uint32_t now = prg32_ticks_ms();
     if (now - latest_report >= 3000) {
+        if (!mem_check_guard()) {
+            prg32_debug("MEM CHECK GUARD FAILED!!!");
+        }
         prg32_debug(log);
         latest_report = now;
     }

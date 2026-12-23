@@ -27,8 +27,6 @@
 
 #include <string.h>
 
-#include "basic_rt.h"
-
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-variable"
 #pragma GCC diagnostic ignored "-Wunused-parameter"
@@ -38,14 +36,57 @@
 #pragma GCC diagnostic pop
 #pragma GCC diagnostic pop
 
+#ifdef PRG32_HOST_SIM
+#include <stdlib.h>
+static uint8_t* s_host_block = NULL;
+#else
+// Top 4 MB of a 16 MB ESP32-P4 PSRAM chip (0x48000000 - 0x48FFFFFF)
+#define P4_PSRAM_WINDOW_BASE ((uintptr_t)0x48C00000)
+#endif
+
+#define GUARD_MAGIC 0xCAFEBABEu
+static volatile uint32_t* s_guard_words = NULL;
+
 // static `BASIC_ARENA_SIZE` AST allocation arena residing strictly in .bss
-static uint8_t ast_arena[BASIC_ARENA_SIZE];
+static uint8_t* ast_arena;
 static EM* em = NULL;
 
-void arena_init() {
-    memset(ast_arena, 0, BASIC_ARENA_SIZE);
-    em = em_create_static_aligned(ast_arena, BASIC_ARENA_SIZE, 4);
+#define PRG32_BULK_TOTAL_SIZE (4 * 1024 * 1024)
+
+#define PRG32_GUARD_OFFSET (0)
+#define PRG32_GUARD_SIZE (4 * 1024)
+
+#define PRG32_ARENA_OFFSET (PRG32_GUARD_OFFSET + PRG32_GUARD_SIZE)
+#define PRG32_ARENA_SIZE (PRG32_BULK_TOTAL_SIZE - PRG32_ARENA_OFFSET)
+
+void mem_init() {
+    uint8_t* base = NULL;
+#ifdef PRG32_HOST_SIM
+    if (!s_host_block) {
+        s_host_block = (uint8_t*)calloc(1, PRG32_BULK_TOTAL_SIZE);
+    }
+    base = s_host_block;
+#else
+    base = (uint8_t*)P4_PSRAM_WINDOW_BASE;
+#endif
+
+    s_guard_words = (uint32_t*)(base + PRG32_GUARD_OFFSET);
+    ast_arena = base + PRG32_ARENA_OFFSET;
+
+    for (size_t i = 0; i < (PRG32_GUARD_SIZE / sizeof(uint32_t)); i++) {
+        s_guard_words[i] = GUARD_MAGIC;
+    }
 }
+
+bool mem_check_guard(void) {
+    if (!s_guard_words) return false;
+    for (size_t i = 0; i < (PRG32_GUARD_SIZE / sizeof(uint32_t)); i++) {
+        if (s_guard_words[i] != GUARD_MAGIC) return false;
+    }
+    return true;
+}
+
+void arena_init() { em = em_create_static_aligned(ast_arena, PRG32_ARENA_SIZE, 4); }
 
 void arena_reset(void) { em_reset(em); }
 

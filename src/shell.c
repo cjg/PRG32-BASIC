@@ -86,6 +86,7 @@ static char* next_token(char* s) {
 
 static error_t read_script(char** script, const char* filename) {
     int8_t fd = prg32_sd_open(filename, PRG32_SD_READ);
+    prg32_debug("open '%s' -> %d", filename, fd);
     if (fd < 0) {
         return fs_error(fd);
     }
@@ -96,6 +97,7 @@ static error_t read_script(char** script, const char* filename) {
     }
 
     int32_t bytes_read = prg32_sd_read(fd, buffer, BASIC_SCRIPT_SIZE);
+    prg32_debug("read '%d' -> %d", BASIC_SCRIPT_SIZE, bytes_read);
     prg32_sd_close(fd);
     if (bytes_read < 0) {
         arena_free(buffer);

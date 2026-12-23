@@ -11,6 +11,7 @@
 #ifndef PRG32_BASIC_ARENA_H
 #define PRG32_BASIC_ARENA_H
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 
@@ -40,6 +41,9 @@ void arena_free(void* ptr);
 
 void arena_info(uint32_t* used);
 
-char *arena_strdup(const char *s);
+char* arena_strdup(const char* s);
+
+void mem_init();
+bool mem_check_guard();
 
 #endif  // PRG32_BASIC_ARENA_H
