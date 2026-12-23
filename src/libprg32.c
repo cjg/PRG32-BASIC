@@ -350,14 +350,14 @@ int prg32_sd_read(int fd, void* buf, uint32_t count) {
     if (open_files[fd] == NULL) {
         return PRG32_SD_ERR_HANDLE;
     }
-    return fread(buf, count, 1, open_files[fd]);
+    return (int)fread(buf, 1, count, open_files[fd]);
 }
 
 int32_t prg32_sd_write(int fd, const void* buf, uint32_t count) {
     if (open_files[fd] == NULL) {
         return PRG32_SD_ERR_HANDLE;
     }
-    return fwrite(buf, count, 1, open_files[fd]);
+    return (int32_t)fwrite(buf, 1, count, open_files[fd]);
 }
 
 int prg32_sd_close(int fd) {

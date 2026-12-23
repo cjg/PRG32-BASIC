@@ -520,7 +520,7 @@ parse_statement_next:
             while (parser->current.type == TOKEN_NEWLINE) {
                 parser_advance(parser);
             }
-            if (parser->current.type == TOKEN_KW_END || parser->current.type == TOKEN_EOF) {
+            if (parser->current.type == TOKEN_KW_WEND || parser->current.type == TOKEN_EOF) {
                 break;
             }
             ast_node_t* next;
@@ -533,8 +533,8 @@ parse_statement_next:
         curr->next = *node;
         while_stmt->body = head_dummy.next;
 
-        if ((!end_found && !parser_match(parser, TOKEN_KW_END)) || !parser_match(parser, TOKEN_KW_WHILE)) {
-            return ERROR_AT_LINE(parser->current.line_number, "EXPECTED 'END WHILE'");
+        if ((!end_found && !parser_match(parser, TOKEN_KW_WEND))) {
+            return ERROR_AT_LINE(parser->current.line_number, "EXPECTED 'WEND'");
         }
         return SUCCESS();
     }

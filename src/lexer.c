@@ -38,6 +38,7 @@ static token_type_t get_keyword_type(const char* str, size_t len) {
         if (strncasecmp(str, KEYWORD_TEXT(KW_LINE), 4) == 0) return TOKEN_KW_LINE;
         if (strncasecmp(str, KEYWORD_TEXT(KW_RECT), 4) == 0) return TOKEN_KW_RECT;
         if (strncasecmp(str, KEYWORD_TEXT(KW_PSET), 4) == 0) return TOKEN_KW_PSET;
+        if (strncasecmp(str, KEYWORD_TEXT(KW_WEND), 4) == 0) return TOKEN_KW_WEND;
     } else if (len == 5) {
         if (strncasecmp(str, KEYWORD_TEXT(KW_INPUT), 5) == 0) return TOKEN_KW_INPUT;
         if (strncasecmp(str, KEYWORD_TEXT(KW_PRINT), 5) == 0) return TOKEN_KW_PRINT;
