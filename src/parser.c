@@ -863,6 +863,41 @@ parse_statement_next:
         return SUCCESS();
     }
 
+    // ARC x, y, radius, start, end, stroke, fill; fill is optional
+    if (parser->current.type == TOKEN_KW_ARC) {
+        parser_advance(parser);
+
+        arc_stmt_t* stmt;
+        CHECK_ERR(alloc_ast_node_data((void**)&stmt, *node, NODE_ARC, sizeof(arc_stmt_t)));
+
+        CHECK_ERR(parse_expression(parser, &stmt->cx));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->cy));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->radius));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->start));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->end));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->stroke));
+
+        // optional fill
+        if (parser->current.type == TOKEN_COMMA) {
+            stmt->filled = true;
+            parser_advance(parser);
+            CHECK_ERR(parse_expression(parser, &stmt->fill));
+        } else {
+            stmt->filled = false;
+        }
+        return SUCCESS();
+    }
+
     prg32_debug("Unexpected token, type: %d", parser->current.type);
 
     return ERROR_AT_LINE(parser->current.line_number, "UNEXPECTED TOKEN");

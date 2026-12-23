@@ -5,6 +5,7 @@
 #include "gfx.h"
 
 #include <prg32.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -13,6 +14,7 @@
 #include "constants.h"
 #include "error.h"
 #include "expression.h"
+#include "math_p4.h"
 
 static const uint16_t palette16_rgb565[16] = {
         0x0000, /*  0: Black         */
@@ -57,6 +59,7 @@ static void hline(int from, int to, int y, uint32_t color);
 static void vline(int x, int from, int to, uint32_t color);
 static void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color);
 static void text8(int x, int y, const char* s, uint16_t fg, uint16_t bg);
+static void arc(int32_t cx, int32_t cy, int32_t r, int32_t a1, int32_t a2, uint16_t stroke, uint16_t fill, bool filled);
 
 #define PSET(x, y, c) \
     (((x) >= 0 && (x) < PRG32_GAME_W && (y) >= 0 && (y) < PRG32_GAME_H) ? fb[(y) * PRG32_GAME_W + (x)] = (c) : (void)c)
@@ -188,9 +191,24 @@ error_t gfx_line_command_new(line_stmt_t* params, symbol_entry_t* symbols) {
     return SUCCESS();
 }
 
+error_t gfx_arc(arc_stmt_t* params, symbol_entry_t* symbols) {
+    int32_t cx, cy, radius, start, end, stroke, fill = 0;
+    CHECK_ERR(eval_expression_to_int(&cx, &params->cx, symbols));
+    CHECK_ERR(eval_expression_to_int(&cy, &params->cy, symbols));
+    CHECK_ERR(eval_expression_to_int(&radius, &params->radius, symbols));
+    CHECK_ERR(eval_expression_to_int(&start, &params->start, symbols));
+    CHECK_ERR(eval_expression_to_int(&end, &params->end, symbols));
+    CHECK_ERR(eval_expression_to_int(&stroke, &params->stroke, symbols));
+    if (params->filled) {
+        CHECK_ERR(eval_expression_to_int(&fill, &params->fill, symbols));
+    }
+    arc(cx, cy, radius, start, end, COLOR_FROM_PALETTE(stroke), COLOR_FROM_PALETTE(fill), params->filled);
+    return SUCCESS();
+}
+
 void gfx_flush() {
 #ifdef PRG32_HOST_SIM
-prg32_sprite_draw_frame(0, 0, PRG32_GAME_W, PRG32_GAME_H, fb, 0, 666);
+    prg32_sprite_draw_frame(0, 0, PRG32_GAME_W, PRG32_GAME_H, fb, 0, 666);
 #else
     prg32_indexed_sprite_t __attribute__((aligned(4))) fb_sprite = {
             .pixels = (const uint8_t*)fb,
@@ -564,5 +582,55 @@ static void text8(int x, int y, const char* s, uint16_t fg, uint16_t bg) {
         }
 
         cx += 8;
+    }
+}
+
+static void arc(int32_t cx, int32_t cy, int32_t r, int32_t a1, int32_t a2,
+                uint16_t stroke, uint16_t fill, bool filled) {
+    if (r <= 0) return;
+
+    if (a2 < a1) {
+        int32_t t = a1;
+        a1 = a2;
+        a2 = t;
+    }
+
+    /* Clamp sweep to a full circle */
+    if (a2 - a1 > 360) {
+        a2 = a1 + 360;
+    }
+
+    int32_t step = 1; // (r > 40) ? 1 : (r > 15 ? 2 : 4);
+#define DEG2RAD (3.14159265f / 180.0f)
+
+    int32_t sx = cx + (int32_t)(r * p4_cosf(a1 * DEG2RAD));
+    int32_t sy = cy - (int32_t)(r * p4_sinf(a1 * DEG2RAD));
+    int32_t px = sx;
+    int32_t py = sy;
+
+    for (int32_t a = a1 + step; a <= a2; a += step) {
+        int32_t nx = cx + (int32_t)(r * p4_cosf(a * DEG2RAD));
+        int32_t ny = cy - (int32_t)(r * p4_sinf(a * DEG2RAD));
+
+        if (filled) {
+            handle_tri(cx, cy, px, py, nx, ny, fill, true, fill);
+        }
+        line(px, py, nx, ny, stroke);
+        px = nx;
+        py = ny;
+    }
+
+    int32_t ex = cx + (int32_t)(r * p4_cosf(a2 * DEG2RAD));
+    int32_t ey = cy - (int32_t)(r * p4_sinf(a2 * DEG2RAD));
+
+    if (filled) {
+        handle_tri(cx, cy, px, py, ex, ey, fill, true, fill);
+    }
+    line(px, py, ex, ey, stroke);
+
+    /* Close the pie wedge edges when filled and sweep < 360 degrees */
+    if (filled && (a2 - a1) < 360) {
+        line(cx, cy, sx, sy, stroke);
+        line(cx, cy, ex, ey, stroke);
     }
 }

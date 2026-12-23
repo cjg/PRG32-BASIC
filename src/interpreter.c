@@ -144,6 +144,9 @@ error_t interpreter_update(interpreter_t* interpreter) {
                 CHECK_ERR(gfx_line_command_new((line_stmt_t*)interpreter->program_counter->data,
                                                interpreter->symbol_table.symbols));
             } break;
+            case NODE_ARC: {
+                CHECK_ERR(gfx_arc((arc_stmt_t*)interpreter->program_counter->data, interpreter->symbol_table.symbols));
+            } break;
             case NODE_ASSIGN: {
                 assign_stmt_t* assign = (assign_stmt_t*)interpreter->program_counter->data;
                 bool is_array = interpreter->symbol_table.symbols[assign->var_slot].val.type == VAL_ARRAY;

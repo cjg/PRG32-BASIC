@@ -1,21 +1,6 @@
-' ============================================================================
-' PRG32-BASIC WINTER VILLAGE DIORAMA ("PRESEPE LAICO")
-' ============================================================================
-' Uses ONLY WHILE/WEND loops and parameterless RND() in [0, 1).
-'
-' SCENE LAYOUT (320 x 200):
-'   (0,0) --------------------------------------------------> X (319)
-'     |         HAPPY HOLIDAYS!
-'     |           PRG32-BASIC              \ * (Shooting Star) (Moon)
-'     |        /\       /^\       /\     <-- Mountains & Distant Pine
-'     |      /____\    /_|_\    /____\
-'     |  /^\ [Mill]O~~/  |  \  [Chalet]  <-- Pines, Mill + Race, Chalet
-'     |  /_\[====]~~~/ [___] \  (o)      <-- Bridge, Lamp, Path, Snowman
-'     v  |==|  [Well]  ~~~~~~~~ (Pond)   <-- Split-Rail Fence & Stone Well
-'   Y (199)
-' ============================================================================
+' PRG32-BASIC WINTER VILLAGE DIORAMA
 
-' --- 1. PARTICLE ARRAYS ---
+' Moving particles
 NUM_STARS = 35
 DIM stx(35)
 DIM sty(35)
@@ -31,7 +16,7 @@ DIM snx(55)
 DIM sny(55)
 DIM snsp(55)
 
-' --- 2. INITIALIZE PARTICLES ---
+' initialize particles
 i = 0
 WHILE i < NUM_STARS
   stx(i) = INT(RND() * 320)
@@ -42,12 +27,12 @@ WEND
 i = 0
 WHILE i < NUM_SMOKE
   smage(i) = INT(RND() * 64)
-  smphase(i) = INT(RND() * 360)
+  smphase(i) = INT(RND() * 180)
   IF i < 8 THEN
     smx(i) = 62
     smy(i) = 92 - INT(smage(i) / 2)
   ELSE
-    smx(i) = 266
+    smx(i) = 210
     smy(i) = 114 - INT(smage(i) / 2)
   END IF
   i = i + 1
@@ -63,15 +48,11 @@ WEND
 
 frame = 0
 
-' ============================================================================
-' 3. MAIN ANIMATION LOOP
-' ============================================================================
+' main animation loop
 WHILE 1
   frame = frame + 1
 
-  ' --------------------------------------------------------------------------
-  ' PHASE A: UPDATE PARTICLES
-  ' --------------------------------------------------------------------------
+  ' update particles
   i = 0
   WHILE i < NUM_SMOKE
     smage(i) = smage(i) + 1
@@ -88,10 +69,10 @@ WHILE 1
       smage(i) = 0
       smphase(i) = INT(RND() * 360)
       IF i < 8 THEN
-        smx(i) = 62
-        smy(i) = 92
+        smx(i) = 92
+        smy(i) = 88
       ELSE
-        smx(i) = 266
+        smx(i) = 215
         smy(i) = 114
       END IF
     END IF
@@ -111,20 +92,18 @@ WHILE 1
     i = i + 1
   WEND
 
-  ' --------------------------------------------------------------------------
-  ' PHASE B: RENDER SCENE (BACK TO FRONT)
-  ' --------------------------------------------------------------------------
-
-  ' [1] TWILIGHT SKY, STARS & SHOOTING STAR
+  ' render scene
+  ' sky, twinkling stars and shooting star
   CLS 1
   i = 0
   WHILE i < NUM_STARS
-    sc = 15
+    sc = 14
     IF (frame + i * 7) MOD 20 < 6 THEN sc = 7
     PSET stx(i), sty(i), sc
     i = i + 1
   WEND
 
+  ' shooting star for 12 frames every 180
   ss = frame MOD 180
   IF ss < 12 THEN
     sx1 = 235 + (ss * 4)
@@ -134,23 +113,23 @@ WHILE 1
     PSET sx1, sy1, 14
   END IF
 
-  ' Crescent moon
+  ' crescent moon
   CIRCLE 278, 26, 9, 14, 14
   CIRCLE 274, 24, 8, 1, 1
 
-  ' [2] DISTANT MOUNTAINS
+  ' mountains
   TRI 95, 72, 35, 134, 155, 134, 8, 8
   TRI 95, 72, 75, 93, 115, 93, 15, 15
 
   TRI 215, 78, 160, 134, 270, 134, 8, 8
   TRI 215, 78, 197, 96, 233, 96, 15, 15
 
-  ' [3] ROLLING SNOWY HILLS
+  ' snow hills
   ELLIPSE 70, 148, 120, 26, 7, 15
   ELLIPSE 250, 150, 120, 26, 7, 15
   RECT 0, 142, 320, 58, 15, 15
 
-  ' [4] BACKGROUND ALPINE PINE TREES
+  ' trees with snow
   RECT 177, 131, 3, 5, 6, 6
   TRI 178, 113, 170, 131, 186, 131, 2, 2
   TRI 178, 113, 174, 120, 182, 120, 15, 15
@@ -165,7 +144,7 @@ WHILE 1
   LINE 11, 143, 16, 137, 15
   LINE 37, 143, 32, 137, 15
 
-  ' [5] PERSPECTIVE STREAM, MILL RACE, FROZEN POND & STEPPING STONES
+  ' stream, mill race and stepping stones
   TRI 154, 132, 146, 132, 136, 200, 9, 9
   TRI 154, 132, 136, 200, 174, 200, 9, 9
   TRI 148, 146, 114, 161, 144, 166, 9, 9
@@ -178,10 +157,10 @@ WHILE 1
   ELLIPSE 206, 162, 4, 1, 8, 7
   ELLIPSE 193, 160, 4, 1, 8, 7
 
-  ' [6] STONE ARCH FOOTBRIDGE & WOODEN SIGNPOST
+  ' bridge and sign post
   RECT 132, 154, 44, 7, 8, 7
-  'ARC 154, 161, 9, 0, 180, 8
   CIRCLE 154, 161, 8, 9, 9
+  ARC 154, 162, 9, 10, 170, 8
   LINE 132, 150, 176, 150, 6
   LINE 136, 150, 136, 154, 6
   LINE 154, 150, 154, 154, 6
@@ -191,7 +170,7 @@ WHILE 1
   RECT 187, 146, 9, 3, 6, 15
   PSET 196, 147, 6
 
-  ' [7] WROUGHT-IRON VILLAGE STREETLAMP
+  ' street lamp
   lc = 14
   IF INT(frame / 6) MOD 9 = 0 THEN lc = 15
   ELLIPSE 181, 157, 10, 2, 14, 14
@@ -204,7 +183,7 @@ WHILE 1
   TRI 181, 127, 176, 131, 186, 131, 8, 8
   PSET 181, 126, 8
 
-  ' Independent firelight colors
+  ' house firelight colors
   wc1 = 14
   IF INT(frame / 7) MOD 5 = 0 THEN wc1 = 12
   wc2 = 14
@@ -212,8 +191,8 @@ WHILE 1
   wc3 = 14
   IF INT((frame + 41) / 13) MOD 6 = 0 THEN wc3 = 12
 
-  ' [8] LEFT BUILDING: TWO-STORY ALPINE MILL HOUSE
-  RECT 60, 94, 6, 18, 8, 4
+  ' left buildind: two story mill house
+  RECT 90, 90, 6, 18, 7, 4
   RECT 52, 132, 66, 24, 8, 7
   RECT 56, 118, 58, 15, 8, 6
   TRI 85, 100, 48, 118, 122, 118, 15, 8
@@ -227,7 +206,7 @@ WHILE 1
   RECT 82, 138, 12, 9, 6, wc1
   LINE 88, 138, 88, 146, 6
 
-  ' [9] MILL WATERWHEEL WITH PADDLES
+  ' moving wheel watermill
   wx = 122
   wy = 150
   wr = 13
@@ -247,9 +226,7 @@ WHILE 1
   PSET wx - 8 + INT(RND() * 16), wy + wr + 1 + INT(RND() * 3), 15
   PSET wx - 4 + INT(RND() * 10), wy + wr + INT(RND() * 2), 15
 
-  ' [10] BOTTOM-LEFT FOREGROUND: SPLIT-RAIL FENCE & STONE VILLAGE WELL
-  ' Split-rail timber fence along the snowy bank (x = 12..58, y = 166..176)
-  '   |===|===|===|  <-- Timber posts with snow caps & angled rails
+  ' timber fence
   LINE 12, 169, 58, 173, 6
   LINE 12, 173, 58, 177, 6
   fp = 0
@@ -262,10 +239,7 @@ WHILE 1
     fp = fp + 1
   WEND
 
-  ' Stone village well with pitched snow-covered roof & hanging bucket (x = 84)
-  '     /_\      <-- Snow-dusted shingled roof
-  '    | o |     <-- Timber support posts & hanging wooden bucket
-  '   [=====]    <-- Circular stone well curb
+  ' village well
   wellx = 84
   welly = 182
   ' Stone well base & dark water rim
@@ -286,15 +260,16 @@ WHILE 1
   LINE wellx, welly - 18, wellx - 11, welly - 11, 15
   LINE wellx, welly - 18, wellx + 11, welly - 11, 15
 
-  ' [11] RIGHT BUILDING: WIDE LOW STONE CHALET WITH WOODPILE
-  RECT 263, 116, 7, 18, 8, 7
+  ' right building
+  RECT 210, 116, 7, 18, 7, 4
   RECT 206, 136, 62, 20, 8, 7
   TRI 232, 121, 200, 136, 274, 136, 15, 6
   LINE 232, 121, 200, 136, 15
   LINE 232, 121, 274, 136, 15
 
-  RECT 248, 143, 9, 13, 8, 6
-  'ARC 252, 143, 4, 0, 180, 14
+  RECT 247, 143, 10, 13, 8, 6
+  ARC 252, 145, 6, 0, 180, 6, 6
+  ARC 252, 145, 6, 0, 180, 8
   RECT 214, 141, 18, 8, 6, wc3
   LINE 220, 141, 220, 148, 6
   LINE 226, 141, 226, 148, 6
@@ -303,7 +278,7 @@ WHILE 1
   CIRCLE 275, 154, 2, 8, 6
   CIRCLE 273, 151, 2, 8, 6
 
-  ' [12] SNOWMAN BESIDE THE FROZEN POND
+  ' snowman
   sx = 258
   CIRCLE sx, 182, 7, 7, 15
   CIRCLE sx, 172, 5, 7, 15
@@ -318,7 +293,7 @@ WHILE 1
   LINE sx - 5, 171, sx - 11, 167, 6
   LINE sx + 5, 171, sx + 11, 167, 6
 
-  ' [13] RISING CHIMNEY SMOKE
+  ' chimney smoke
   i = 0
   WHILE i < NUM_SMOKE
     sc = 7
@@ -331,14 +306,14 @@ WHILE 1
     i = i + 1
   WEND
 
-  ' [14] FALLING SNOWFLAKES
+  ' falling snowflages
   i = 0
   WHILE i < NUM_SNOW
     PSET snx(i), sny(i), 15
     i = i + 1
   WEND
 
-  ' [15] GREETING BANNER
+  ' greeting banner
   TEXT 100, 12, "HAPPY HOLIDAYS!", 15, 1
   TEXT 116, 24, "PRG32-BASIC", 14, 1
 WEND

@@ -19,4 +19,5 @@ error_t gfx_tri_command_new(tri_stmt_t* params, symbol_entry_t* symbols);
 error_t gfx_ellipse_command_new(ellipse_stmt_t* params, symbol_entry_t* symbols);
 error_t gfx_rect_command_new(rect_stmt_t* params, symbol_entry_t* symbols);
 error_t gfx_line_command_new(line_stmt_t* params, symbol_entry_t* symbols);
+error_t gfx_arc(arc_stmt_t* params, symbol_entry_t* symbols);
 void gfx_flush();

@@ -22,7 +22,8 @@
     X(KW_ELLIPSE, "ELLIPSE", 48) \
     X(KW_RECT, "RECT", 56)       \
     X(KW_LINE, "LINE", 61)       \
-    X(KW_WEND, "WEND", 66)
+    X(KW_WEND, "WEND", 66)       \
+    X(KW_ARC, "ARC", 71)
 
 enum {
 #define KW_ENUM_ID(id, str, offset) id,
