@@ -73,7 +73,6 @@ int main(int argc, char** argv) {
     }
     printf("PARSED\n");
     for (;;) {
-        bool done = false;
         error_t err = interpreter_update(interpreter);
         if (err.is_error) {
             fprintf(stderr, "RUNTIME ERROR AT LINE %u: %s%s\n", err.line_number, err.prefix != NULL ? err.prefix : "",

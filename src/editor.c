@@ -201,14 +201,6 @@ static void ed_handle_backspace(editor_t* ed) {
     }
 }
 
-static void ed_handle_delete(editor_t* ed) {
-    if (ed->gap_end < ed->cap) {
-        ed->gap_end++;
-        ed->dirty = true;
-        ed->err_row = -1;
-    }
-}
-
 static error_t ed_update(void* ptr) {
     editor_t* ed = (editor_t*)ptr;
     // debounce prg32_input_read()
@@ -263,7 +255,7 @@ static error_t ed_update(void* ptr) {
             ed_insert_byte(ed, (char)key);
             goto sync;
         }
-    } else if (now - last_event_ms > 200 & (key = prg32_input_read()) != 0) {
+    } else if ((now - last_event_ms > 200) && (key = prg32_input_read()) != 0) {
         if (key & PRG32_BTN_UP) {
             ed_move_vertical(ed, -1);
             goto sync;
@@ -303,7 +295,7 @@ static bool is_basic_keyword(const char* word, int len) {
     memcpy(w, word, len);
 
     for (int i = 0; i < KW_COUNT; i++) {
-        if (len == strlen(KEYWORD_TEXT(i)) && strncasecmp(word, KEYWORD_TEXT(i), len) == 0) {
+        if (len > 0 && (uint32_t)len == strlen(KEYWORD_TEXT(i)) && strncasecmp(word, KEYWORD_TEXT(i), len) == 0) {
             return true;
         }
     }
@@ -392,7 +384,6 @@ static error_t ed_draw(void* ptr) {
     size_t total = ed_buf_text_len(ed);
     size_t pos = ed_find_line_start(ed, ed->row_off);
     char top_band[48];
-    size_t free_bytes;
     int vis_r;
 
     prg32_gfx_clear(ED_COL_BG);
@@ -479,7 +470,10 @@ static error_t ed_draw(void* ptr) {
     return SUCCESS();
 }
 
-static const char* ed_error_tag(void* ptr) { return "EDITOR"; }
+static const char* ed_error_tag(void* ptr) {
+    (void)ptr;
+    return "EDITOR";
+}
 
 static void ed_finalize(void* ed) {
     console_clear();

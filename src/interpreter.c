@@ -14,13 +14,11 @@
 #include "ast.h"
 #include "basic_rt.h"
 #include "console.h"
-#include "constants.h"
 #include "error.h"
 #include "expression.h"
 #include "gfx.h"
 #include "list.h"
 #include "parser.h"
-#include "qnum.h"
 #include "shell_command.h"
 #include "strconv.h"
 #include "types.h"
@@ -54,7 +52,10 @@ static ast_node_t* advance_pc(ast_node_t* cur) {
 
 static bool is_done(interpreter_t* interpreter) { return interpreter->completed; }
 
-static const char* error_tag(interpreter_t* interpreter) { return "RUNTIME"; }
+static const char* error_tag(interpreter_t* interpreter) {
+    (void)interpreter;
+    return "RUNTIME";
+}
 
 void interpreter_init(interpreter_t* interpreter) { symbol_table_init(&interpreter->symbol_table); }
 
@@ -179,8 +180,9 @@ error_t interpreter_update(interpreter_t* interpreter) {
                 runtime_val_t val;
                 CHECK_ERR(eval_expression(&assign->expr, &val, interpreter->symbol_table.symbols));
                 if (is_array) {
-                    if (index.data.int_val >=
-                        interpreter->symbol_table.symbols[assign->var_slot].val.data.array_val.size) {
+                    if (index.data.int_val < 0 ||
+                        (uint32_t)index.data.int_val >=
+                                interpreter->symbol_table.symbols[assign->var_slot].val.data.array_val.size) {
                         return ERROR(interpreter->program_counter, "INDEX OUT OF BOUND");
                     }
                     if (interpreter->symbol_table.symbols[assign->var_slot].val.type == VAL_STR) {
@@ -312,6 +314,7 @@ error_t interpreter_draw(interpreter_t* interpreter) {
 }
 
 static void interpreter_finalize(interpreter_t* interpreter) {
+    gfx_command_list_execute(interpreter->draw_commands);
     uint32_t time_taken = prg32_ticks_ms() - interpreter->start_time;
     prg32_debug("Execution completed in %u ms", time_taken);
     list_clear(interpreter->draw_commands, NULL);

@@ -20,14 +20,10 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "console.h"
 #include "constants.h"
 #include "rpa_queue.h"
 
 rpa_queue_t* key_queue;
-
-static struct termios orig_termios;
-static bool termios_saved = false;
 
 static const uint8_t font8x8_ascii[95][8] = {
         {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},  // 32 ' '
@@ -156,6 +152,8 @@ static void rect(int x, int y, int w, int h, uint16_t color);
 static void text8(int x, int y, const char* s, uint16_t fg, uint16_t bg);
 
 void* handle_events(void* p) {
+    (void)p;
+
     SDL_Event e;
     while (true) {
         while (SDL_PollEvent(&e)) {
@@ -388,7 +386,10 @@ void prg32_debug(const char* format, ...) {
     va_end(ap);
 }
 
-void prg32_band_set_mode(uint8_t band, prg32_band_mode_t mode) {}
+void prg32_band_set_mode(uint8_t band, prg32_band_mode_t mode) {
+    (void)band;
+    (void)mode;
+}
 
 void prg32_band_set_colors(uint8_t band, uint16_t fg, uint16_t bg) {
     if (band == 0) {
@@ -424,7 +425,12 @@ void prg32_gfx_rect(int x, int y, int w, int h, uint16_t color) { rect(x, y + VI
 
 uint32_t prg32_input_read() { return 0; }
 
-int prg32_sd_list(uint32_t index, char* name, uint32_t capacity) { return 0; }
+int prg32_sd_list(uint32_t index, char* name, uint32_t capacity) {
+    (void)index;
+    (void)name;
+    (void)capacity;
+    return 0;
+}
 
 uint32_t prg32_random_number(uint32_t min, uint32_t max) {
     float r = (float)rand();

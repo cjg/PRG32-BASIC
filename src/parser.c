@@ -74,20 +74,6 @@ static precedence_t get_infix_precedence(token_type_t type) {
 }
 
 //
-// @brief Allocates and initializes an expression AST node from the static arena.
-//
-static expr_node_t* alloc_expr_node(parser_ctx_t* parser, int type, uint32_t line_number) {
-    expr_node_t* node = (expr_node_t*)arena_alloc(sizeof(expr_node_t));
-    if (!node) {
-        parser->has_error = true;
-        return NULL;
-    }
-    node->type = type;
-    node->line_number = line_number;
-    return node;
-}
-
-//
 // @brief Advances parser lookahead tokens.
 //
 static void parser_advance(parser_ctx_t* parser) {
@@ -147,7 +133,7 @@ static error_t parse_prefix(parser_ctx_t* parser, expr_node_t* node) {
     if (tok.type == TOKEN_REAL_LITERAL) {
         node->type = EXPR_REAL_LITERAL;
         node->line_number = tok.line_number;
-        node->data.real_val = fp_parse_qnum(tok.start);
+        node->data.real_val = parse_float(tok.start);
         parser_advance(parser);
         return SUCCESS();
     }
@@ -587,6 +573,7 @@ parse_statement_next:
         parser_advance(parser);
         cls_stmt_t* cls;
         CHECK_ERR(alloc_ast_node_data((void**)&cls, *node, NODE_CLS, sizeof(cls_stmt_t)));
+        cls->color = NULL;
         // CLS might have a color next
         if (parser->current.type != TOKEN_NEWLINE && parser->current.type != TOKEN_EOF) {
             cls->color = arena_alloc(sizeof(expr_node_t));
@@ -611,8 +598,6 @@ parse_statement_next:
 
         eval_stmt_t* eval;
         CHECK_ERR(alloc_ast_node_data((void**)&eval, *node, NODE_EVAL, sizeof(eval_stmt_t)));
-
-        expr_node_t* call_expr;
         CHECK_ERR(parse_call(parser, &eval->expr, fn_ident));
         return SUCCESS();
     }
@@ -680,9 +665,6 @@ parse_statement_next:
     // TEXT x_expr, y_expr, text_expr, color_expr
     if (parser->current.type == TOKEN_KW_TEXT) {
         parser_advance(parser);
-
-        expr_node_t *x, *y, *text, *color, *background;
-        background = NULL;
 
         text_stmt_t* text_stmt;
         CHECK_ERR(alloc_ast_node_data((void**)&text_stmt, *node, NODE_TEXT, sizeof(text_stmt_t)));

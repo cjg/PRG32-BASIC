@@ -4,6 +4,7 @@
 
 #include "builtin.h"
 
+#include <math.h>
 #include <prg32.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -29,7 +30,7 @@ static error_t execute_int(runtime_val_t* out_val, runtime_val_t* args) {
     if (args[0].type == VAL_INT) {
         out_val->data.int_val = args[0].data.int_val;
     } else if (args[0].type == VAL_REAL) {
-        out_val->data.int_val = qnum_to_int(args[0].data.real_val);
+        out_val->data.int_val = (int32_t)args[0].data.real_val;
     } else {
         return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR INT");
     }
@@ -37,6 +38,7 @@ static error_t execute_int(runtime_val_t* out_val, runtime_val_t* args) {
 }
 
 static error_t execute_ticks(runtime_val_t* out_val, runtime_val_t* args) {
+    (void)args;
     // FIXME: VAL_INT is too small
     out_val->type = VAL_INT;
     out_val->data.int_val = prg32_ticks_ms();
@@ -44,11 +46,12 @@ static error_t execute_ticks(runtime_val_t* out_val, runtime_val_t* args) {
 }
 
 static error_t execute_rnd(runtime_val_t* out_val, runtime_val_t* args) {
+    (void)args;
     out_val->type = VAL_REAL;
 
 #define MAX_RANDOM (UINT32_MAX / 2 - 1)
     int32_t r = prg32_random_number(0, MAX_RANDOM);
-    out_val->data.real_val = qnum_div(int_to_qnum(r), int_to_qnum(MAX_RANDOM));
+    out_val->data.real_val = ((float)r) / ((float)MAX_RANDOM);
 #undef MAX_RANDOM
 
     return SUCCESS();
@@ -58,7 +61,7 @@ static error_t execute_sqrt(runtime_val_t* out_val, runtime_val_t* args) {
     // if the argument is an INT we convert it to REAL
     if (args[0].type == VAL_INT) {
         args[0].type = VAL_REAL;
-        args[0].data.real_val = int_to_qnum(args[0].data.int_val);
+        args[0].data.real_val = (float)args[0].data.int_val;
     }
 
     if (args[0].type != VAL_REAL) {
@@ -66,7 +69,7 @@ static error_t execute_sqrt(runtime_val_t* out_val, runtime_val_t* args) {
     }
 
     out_val->type = VAL_REAL;
-    out_val->data.real_val = qnum_sqrt(args[0].data.real_val);
+    out_val->data.real_val = sqrtf(args[0].data.real_val);
     return SUCCESS();
 }
 
@@ -74,7 +77,7 @@ static error_t builtin_sin(runtime_val_t* out_val, runtime_val_t* args) {
     // if the argument is an INT we convert it to REAL
     if (args[0].type == VAL_INT) {
         args[0].type = VAL_REAL;
-        args[0].data.real_val = int_to_qnum(args[0].data.int_val);
+        args[0].data.real_val = (float)args[0].data.int_val;
     }
 
     if (args[0].type != VAL_REAL) {
@@ -82,7 +85,7 @@ static error_t builtin_sin(runtime_val_t* out_val, runtime_val_t* args) {
     }
 
     out_val->type = VAL_REAL;
-    out_val->data.real_val = qnum_sin(args[0].data.real_val);
+    out_val->data.real_val = sinf(args[0].data.real_val);
     return SUCCESS();
 }
 
@@ -90,7 +93,7 @@ static error_t builtin_cos(runtime_val_t* out_val, runtime_val_t* args) {
     // if the argument is an INT we convert it to REAL
     if (args[0].type == VAL_INT) {
         args[0].type = VAL_REAL;
-        args[0].data.real_val = int_to_qnum(args[0].data.int_val);
+        args[0].data.real_val = (float)args[0].data.int_val;
     }
 
     if (args[0].type != VAL_REAL) {
@@ -98,7 +101,7 @@ static error_t builtin_cos(runtime_val_t* out_val, runtime_val_t* args) {
     }
 
     out_val->type = VAL_REAL;
-    out_val->data.real_val = qnum_cos(args[0].data.real_val);
+    out_val->data.real_val = cosf(args[0].data.real_val);
     return SUCCESS();
 }
 
@@ -127,7 +130,7 @@ static error_t execute_val(runtime_val_t* out_val, runtime_val_t* args) {
         }
         if (is_decimal) {
             out_val->type = VAL_REAL;
-            out_val->data.real_val = fp_parse_qnum(s);
+            out_val->data.real_val = parse_float(s);
         } else {
             out_val->type = VAL_INT;
             out_val->data.int_val = atoi(s);
@@ -148,7 +151,7 @@ static error_t builtin_fopen(runtime_val_t* out_val, runtime_val_t* args) {
         return ERROR_AT_LINE(0, "EXPECTED OPEN MODE");
     }
 
-    uint32_t mode;
+    uint32_t mode = 0;
     for (const char* ptr = args[1].data.str_val; *ptr != 0; ptr++) {
         if (*ptr == 'r' || *ptr == 'R') {
             mode |= PRG32_SD_READ;

@@ -91,55 +91,55 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
     // promoting to REAL if one of the two is a REAL
     if (left.type == VAL_REAL && right.type == VAL_INT) {
         right.type = VAL_REAL;
-        right.data.real_val = int_to_qnum(right.data.int_val);
+        right.data.real_val = (float)right.data.int_val;
     }
 
     if (left.type == VAL_INT && right.type == VAL_REAL) {
         left.type = VAL_REAL;
-        left.data.real_val = int_to_qnum(left.data.int_val);
+        left.data.real_val = (float)left.data.int_val;
     }
 
     if (left.type == VAL_REAL && right.type == VAL_REAL) {
-        qnum_t l = left.data.real_val;
-        qnum_t r = right.data.real_val;
+        float l = left.data.real_val;
+        float r = right.data.real_val;
         out_val->type = VAL_REAL;
         switch (expr->data.binary.op) {
             case TOKEN_PLUS:
-                out_val->data.real_val = qnum_add(l, r);
+                out_val->data.real_val = l + r;
                 break;
             case TOKEN_MINUS:
-                out_val->data.real_val = qnum_sub(l, r);
+                out_val->data.real_val = l - r;
                 break;
             case TOKEN_ASTERISK:
-                out_val->data.real_val = qnum_mul(l, r);
+                out_val->data.real_val = l * r;
                 break;
             case TOKEN_SLASH:
-                if (qnum_eq(r, QNUM_ZERO)) return ERROR(expr, "DIVISION BY 0");
-                out_val->data.real_val = qnum_div(l, r);
+                if (r == 0) return ERROR(expr, "DIVISION BY 0");
+                out_val->data.real_val = l / r;
                 break;
             case TOKEN_ASSIGN:
                 out_val->type = VAL_INT;
-                out_val->data.int_val = qnum_eq(l, r) ? 1 : 0;
+                out_val->data.int_val = l == r ? 1 : 0;
                 break;
             case TOKEN_NEQ:
                 out_val->type = VAL_INT;
-                out_val->data.int_val = qnum_eq(l, r) ? 0 : 1;
+                out_val->data.int_val = l == r ? 0 : 1;
                 break;
             case TOKEN_LT:
                 out_val->type = VAL_INT;
-                out_val->data.int_val = qnum_lt(l, r) ? 1 : 0;
+                out_val->data.int_val = l < r ? 1 : 0;
                 break;
             case TOKEN_GT:
                 out_val->type = VAL_INT;
-                out_val->data.int_val = qnum_gt(l, r) ? 1 : 0;
+                out_val->data.int_val = l > r ? 1 : 0;
                 break;
             case TOKEN_LTE:
                 out_val->type = VAL_INT;
-                out_val->data.int_val = qnum_le(l, r) ? 1 : 0;
+                out_val->data.int_val = l <= r ? 1 : 0;
                 break;
             case TOKEN_GTE:
                 out_val->type = VAL_INT;
-                out_val->data.int_val = qnum_ge(l, r) ? 1 : 0;
+                out_val->data.int_val = l >= r ? 1 : 0;
                 break;
             default:
                 return ERROR_UNEXPECTED(expr, "BINARY EXPRESSION");
@@ -263,7 +263,7 @@ static error_t eval_unary(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
             if (operand.type == VAL_INT) {
                 out_val->data.int_val = -operand.data.int_val;
             } else if (operand.type == VAL_REAL) {
-                out_val->data.real_val = qnum_neg(operand.data.real_val);
+                out_val->data.real_val = -operand.data.real_val;
             } else {
                 return ERROR_INVALID_VALUE(expr, "TYPE FOR UNARY OPERATOR");
             }
@@ -281,6 +281,7 @@ static error_t eval_unary(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
 }
 
 static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t* symbols) {
+    (void)symbols;
     out_val->type = VAL_STR;
     uint16_t k = prg32_read_key();
 
@@ -321,7 +322,8 @@ static error_t eval_array_deref(expr_node_t* expr, runtime_val_t* out_val, symbo
     if (index.type != VAL_INT) {
         return ERROR_AT_LINE(expr->line_number, "INVALID TYPE FOR INDEX");
     }
-    if (index.data.int_val >= symbols[expr->data.deref.var_slot].val.data.array_val.size) {
+    if (index.data.int_val < 0 ||
+        (uint32_t)index.data.int_val >= symbols[expr->data.deref.var_slot].val.data.array_val.size) {
         return ERROR_AT_LINE(expr->line_number, "INDEX OUT OF BOUND");
     }
     runtime_val_t* it = &(symbols[expr->data.deref.var_slot].val.data.array_val.items[index.data.int_val]);
@@ -390,7 +392,7 @@ error_t eval_expression(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_
             return eval_array_deref(expr, out_val, symbols);
 
         default:
-            return (error_t){true, expr->line_number, "UNEXPECTED EXPRESSION"};
+            return (error_t){true, expr->line_number, NULL, "UNEXPECTED EXPRESSION"};
     }
 }
 
@@ -401,7 +403,7 @@ static error_t val_to_int(int32_t* int_val, runtime_val_t* val, uint16_t line_nu
     }
 
     if (val->type == VAL_REAL) {
-        *int_val = qnum_to_int(val->data.real_val);
+        *int_val = (int32_t)val->data.real_val;
         return SUCCESS();
     }
 

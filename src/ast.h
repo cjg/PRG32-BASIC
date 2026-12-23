@@ -10,9 +10,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "qnum.h"
-#include "types.h"
-
 //
 // Statement type classifications
 //
@@ -58,7 +55,7 @@ typedef struct expr_node {
     expression_type_t type;
     union {
         int32_t int_val;
-        qnum_t real_val;
+        float real_val;
         char* str_val;
         uint8_t var_slot;
         struct {

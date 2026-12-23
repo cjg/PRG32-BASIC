@@ -128,7 +128,7 @@ static void hline(int from, int to, int y, uint32_t color);
 static void vline(int x, int from, int to, uint32_t color);
 static void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color);
 
-error_t gfx_clear_command_new(gfx_command_t** out_cmd, cls_stmt_t* params, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+error_t gfx_clear_command_new(gfx_command_t** out_cmd, cls_stmt_t* params, symbol_entry_t* symbols) {
     gfx_clear_command_t* cmd = arena_alloc(sizeof(gfx_clear_command_t));
     if (cmd == NULL) {
         return ERROR_AT_LINE(0, "OUT OF MEMORY");
@@ -144,7 +144,7 @@ error_t gfx_clear_command_new(gfx_command_t** out_cmd, cls_stmt_t* params, symbo
     return SUCCESS();
 }
 
-error_t gfx_text_command_new(gfx_command_t** out_cmd, text_stmt_t* params, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+error_t gfx_text_command_new(gfx_command_t** out_cmd, text_stmt_t* params, symbol_entry_t* symbols) {
     int32_t x, y, color, background;
     background = COL_BG;
 
@@ -200,7 +200,7 @@ error_t gfx_circle_command_new(gfx_command_t** out_cmd, circle_stmt_t* params, s
     return SUCCESS();
 }
 
-error_t gfx_pset_command_new(gfx_command_t** out_cmd, pset_stmt_t* params, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+error_t gfx_pset_command_new(gfx_command_t** out_cmd, pset_stmt_t* params, symbol_entry_t* symbols) {
     int32_t x, y, color;
     CHECK_ERR(eval_expression_to_int(&x, &params->x, symbols));
     CHECK_ERR(eval_expression_to_int(&y, &params->y, symbols));

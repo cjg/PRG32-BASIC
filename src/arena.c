@@ -28,7 +28,15 @@
 #include <string.h>
 
 #include "basic_rt.h"
+
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-variable"
+#pragma GCC diagnostic ignored "-Wunused-parameter"
+#pragma GCC diagnostic ignored "-Warray-bounds"
 #include "easy_memory.h"
+#pragma GCC diagnostic pop
+#pragma GCC diagnostic pop
+#pragma GCC diagnostic pop
 
 // static `BASIC_ARENA_SIZE` AST allocation arena residing strictly in .bss
 static uint8_t ast_arena[BASIC_ARENA_SIZE];

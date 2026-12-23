@@ -124,3 +124,8 @@ void* memmove(void* dest, const void* src, size_t n) {
 
     return dest;
 }
+
+int *__errno(void) {
+    static int local_errno = 0;
+    return &local_errno;
+}

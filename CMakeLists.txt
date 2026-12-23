@@ -7,7 +7,6 @@ endif ()
 
 set(PRG32_HOME "$ENV{PRG32_HOME}")
 
-set(QNUM_REPO "https://github.com/Aviato-Dynamics/Qnum.git")
 set(EASY_MEM_REPO "https://github.com/EasyMem/easy_memory.git")
 set(RPA_QUEUE_REPO "https://github.com/chrismerck/rpa_queue.git")
 set(KGFLAGS_REPO "https://github.com/kgabis/kgflags.git")
@@ -32,15 +31,7 @@ set(SOURCE_FILES
         src/interpreter.c
         src/constants.c
         src/strconv.c
-        src/qnum.h
         src/easy_memory.h)
-
-add_custom_command(
-  OUTPUT ${PROJECT_SOURCE_DIR}/src/qnum.h
-  COMMAND rm -rf "${PROJECT_BINARY_DIR}/Qnum"
-  COMMAND git clone ${QNUM_REPO} "${PROJECT_BINARY_DIR}/Qnum"
-  COMMAND cp "${PROJECT_BINARY_DIR}/Qnum/qnum.h" "${PROJECT_SOURCE_DIR}/src"
-)
 
 add_custom_command(
   OUTPUT ${PROJECT_SOURCE_DIR}/src/easy_memory.h
@@ -77,7 +68,7 @@ if("${CMAKE_SYSTEM_PROCESSOR}" MATCHES "i686")
         src/libprg32.c
     )
 
-  target_compile_definitions(prg32-basic PRIVATE PRG32_HOST_SIM=1 _BSD_SOURCE)
+  target_compile_definitions(prg32-basic PRIVATE PRG32_HOST_SIM=1 _DEFAULT_SOURCE)
 
   target_include_directories(prg32-basic PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
@@ -86,7 +77,7 @@ if("${CMAKE_SYSTEM_PROCESSOR}" MATCHES "i686")
     )
 
   target_compile_options(prg32-basic PRIVATE
-        -std=c11 -O2 -g -Wall -Wextra
+        -std=c11 -O2 -g -Wall -Wextra -Werror
     )
 
   target_link_libraries(prg32-basic ${SDL3_LIBRARIES} m)
@@ -131,7 +122,7 @@ else()
 
   add_custom_target(generate_cart_ld DEPENDS "${CART_LD}")
   add_dependencies(cartridge.elf generate_cart_ld)
-  target_compile_definitions(cartridge.elf PRIVATE PRG32_TARGET_P4=1 _BSD_SOURCE)
+  target_compile_definitions(cartridge.elf PRIVATE PRG32_TARGET_P4=1 _DEFAULT_SOURCE)
 
   target_include_directories(cartridge.elf PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
@@ -146,7 +137,7 @@ else()
         -mabi=${MABI}
         -mcmodel=medany
         -msmall-data-limit=0
-        -Wall -Wextra
+        -Wall -Wextra -Werror
     )
 
   target_link_options(cartridge.elf PRIVATE

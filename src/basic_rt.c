@@ -15,7 +15,9 @@
 
 static shell_t shell;
 
-static void exit_funct(int r) {}
+static void exit_funct(int r) {
+    (void) r;
+}
 
 void basic_init() {
     arena_init();

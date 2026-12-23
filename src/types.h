@@ -12,9 +12,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "error.h"
-#include "qnum.h"
-
 struct __attribute__((packed)) runtime_val;
 
 //
@@ -38,9 +35,8 @@ typedef struct __attribute__((packed)) runtime_val {
 
     union {
         int32_t int_val;
-        qnum_t real_val;
+        float real_val;
         char* str_val;
         array_val_t array_val;
     } data;
 } runtime_val_t;
-

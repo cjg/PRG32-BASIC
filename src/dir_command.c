@@ -56,7 +56,10 @@ static error_t dc_draw(void* ptr) {
     return SUCCESS();
 }
 
-const char* dc_error_tag(void* ptr) { return ""; }
+const char* dc_error_tag(void* ptr) {
+    (void)ptr;
+    return "";
+}
 
 error_t dir_command_new(shell_command_t** out_command) {
     struct dir_command* cmd = arena_alloc(sizeof(struct dir_command));
