@@ -220,11 +220,32 @@ static error_t ed_update(void* ptr) {
                 if (fd < 0) {
                     return fs_error(fd);
                 }
-                uint32_t len = ed_buf_text_len(ed);
-                int written = prg32_sd_write(fd, ed->buf, len);
-                prg32_sd_close(fd);
-                if (written < 0) {
-                    return fs_error(written);
+                if (ed->gap_start > 0) {
+                    int written = prg32_sd_write(fd, ed->buf, (uint32_t)ed->gap_start);
+                    if (written < 0) {
+                        prg32_sd_close(fd);
+                        return fs_error(written);
+                    }
+                    if ((size_t)written != ed->gap_start) {
+                        prg32_sd_close(fd);
+                        return fs_error(PRG32_SD_ERR_IO);
+                    }
+                }
+                size_t tail_len = ed->cap - ed->gap_end;
+                if (tail_len > 0) {
+                    int written = prg32_sd_write(fd, ed->buf + ed->gap_end, (uint32_t)tail_len);
+                    if (written < 0) {
+                        prg32_sd_close(fd);
+                        return fs_error(written);
+                    }
+                    if ((size_t)written != tail_len) {
+                        prg32_sd_close(fd);
+                        return fs_error(PRG32_SD_ERR_IO);
+                    }
+                }
+                int close_err = prg32_sd_close(fd);
+                if (close_err < 0) {
+                    return fs_error(close_err);
                 }
                 ed->dirty = false;
             }
@@ -510,7 +531,7 @@ error_t editor_new(shell_command_t** out_editor, const char* filename) {
         int read = prg32_sd_read(fd, editor->buf, editor->cap);
         prg32_sd_close(fd);
         if (read < 0) {
-            return fs_error(fd);
+            return fs_error(read);
         } else {
             editor->gap_start = read;
             ed_sync_view(editor);
