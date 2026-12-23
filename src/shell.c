@@ -6,6 +6,7 @@
 
 #include <prg32.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "arena.h"
@@ -246,7 +247,10 @@ void shell_draw(shell_t* shell) {
             console_print_int(shell->err.line_number);
         }
         console_print_string(": ");
-        console_print_string(shell->err.message);
+        if (shell->err.prefix != NULL) {
+            console_print_string(shell->err.prefix);
+        }
+        console_print_string(shell->err.extended);
         console_print_string(" !!\n");
         shell->err = SUCCESS();
         reset(shell);

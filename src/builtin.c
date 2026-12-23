@@ -70,6 +70,38 @@ static error_t execute_sqrt(runtime_val_t* out_val, runtime_val_t* args) {
     return SUCCESS();
 }
 
+static error_t builtin_sin(runtime_val_t* out_val, runtime_val_t* args) {
+    // if the argument is an INT we convert it to REAL
+    if (args[0].type == VAL_INT) {
+        args[0].type = VAL_REAL;
+        args[0].data.real_val = int_to_qnum(args[0].data.int_val);
+    }
+
+    if (args[0].type != VAL_REAL) {
+        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR SQRT");
+    }
+
+    out_val->type = VAL_REAL;
+    out_val->data.real_val = qnum_sin(args[0].data.real_val);
+    return SUCCESS();
+}
+
+static error_t builtin_cos(runtime_val_t* out_val, runtime_val_t* args) {
+    // if the argument is an INT we convert it to REAL
+    if (args[0].type == VAL_INT) {
+        args[0].type = VAL_REAL;
+        args[0].data.real_val = int_to_qnum(args[0].data.int_val);
+    }
+
+    if (args[0].type != VAL_REAL) {
+        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR SQRT");
+    }
+
+    out_val->type = VAL_REAL;
+    out_val->data.real_val = qnum_cos(args[0].data.real_val);
+    return SUCCESS();
+}
+
 static error_t execute_val(runtime_val_t* out_val, runtime_val_t* args) {
     out_val->type = VAL_INT;
     if (args[0].type == VAL_INT || args[0].type == VAL_REAL) {
@@ -263,6 +295,16 @@ bool builtin_lookup_function(builtin_spec_t* spec, const char* name) {
         if (strncasecmp(name, "SQR", len) == 0) {
             spec->num_args = 1;
             spec->execute = execute_sqrt;
+            return true;
+        }
+        if (strncasecmp(name, "SIN", len) == 0) {
+            spec->num_args = 1;
+            spec->execute = builtin_sin;
+            return true;
+        }
+        if (strncasecmp(name, "COS", len) == 0) {
+            spec->num_args = 1;
+            spec->execute = builtin_sin;
             return true;
         }
         if (strncasecmp(name, "STR", len) == 0) {

@@ -419,9 +419,11 @@ static void handle_circle(gfx_circle_command_t* cmd) {
     }
 }
 
+#define ABS(x) (((x) < 0) ? -(x) : (x))
+
 static void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color) {
-    int32_t dx = abs(x1 - x0), sx = (x0 < x1) ? 1 : -1;
-    int32_t dy = -abs(y1 - y0), sy = (y0 < y1) ? 1 : -1;
+    int32_t dx = ABS(x1 - x0), sx = (x0 < x1) ? 1 : -1;
+    int32_t dy = -ABS(y1 - y0), sy = (y0 < y1) ? 1 : -1;
     int32_t err = dx + dy;
 
     while (1) {

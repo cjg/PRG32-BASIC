@@ -28,7 +28,7 @@ static error_t eval_logical(expr_node_t* expr, runtime_val_t* out_val, symbol_en
     CHECK_ERR(eval_expression(expr->data.binary.left, &left, symbols));
 
     if (left.type != VAL_INT) {
-        return RUNTIME_ERR(expr, "LOGICAL OPERAND MUST BE AN INTEGER");
+        return ERROR(expr, "LOGICAL OPERAND MUST BE AN INTEGER");
     }
 
     if (expr->data.binary.op == TOKEN_AND && left.data.int_val == 0) {
@@ -47,7 +47,7 @@ static error_t eval_logical(expr_node_t* expr, runtime_val_t* out_val, symbol_en
     CHECK_ERR(eval_expression(expr->data.binary.right, &right, symbols));
 
     if (right.type != VAL_INT) {
-        return RUNTIME_ERR(expr, "LOGICAL OPERAND MUST BE AN INTEGER");
+        return ERROR(expr, "LOGICAL OPERAND MUST BE AN INTEGER");
     }
 
     out_val->type = VAL_INT;
@@ -74,10 +74,7 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
         uint16_t right_len = strlen(right.data.str_val);
         uint16_t total_len = left_len + right_len + 1;
         char* p = arena_alloc(total_len);
-        if (!p) {
-            prg32_debug("out of memory concatenating strings");
-            return RUNTIME_ERR(expr, "OUT OF MEMORY");
-        }
+        CHECK_OOM_ERROR(p, expr);
         /* Safe concatenation into pool buffer */
         memset(p, 0, total_len);
         memcpy(p, left.data.str_val, left_len);
@@ -117,7 +114,7 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
                 out_val->data.real_val = qnum_mul(l, r);
                 break;
             case TOKEN_SLASH:
-                if (qnum_eq(r, QNUM_ZERO)) return RUNTIME_ERR(expr, "DIVISION BY 0");
+                if (qnum_eq(r, QNUM_ZERO)) return ERROR(expr, "DIVISION BY 0");
                 out_val->data.real_val = qnum_div(l, r);
                 break;
             case TOKEN_ASSIGN:
@@ -145,7 +142,7 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
                 out_val->data.int_val = qnum_ge(l, r) ? 1 : 0;
                 break;
             default:
-                return RUNTIME_ERR(expr, "UNEXPECTED BINARY EXPRESSION");
+                return ERROR_UNEXPECTED(expr, "BINARY EXPRESSION");
         }
         return SUCCESS();
     }
@@ -166,11 +163,11 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
                 out_val->data.int_val = l * r;
                 break;
             case TOKEN_SLASH:
-                if (r == 0) return RUNTIME_ERR(expr, "DIVISION BY 0");
+                if (r == 0) return ERROR(expr, "DIVISION BY 0");
                 out_val->data.int_val = l / r;
                 break;
             case TOKEN_MOD:
-                if (r == 0) return RUNTIME_ERR(expr, "DIVISION BY 0");
+                if (r == 0) return ERROR(expr, "DIVISION BY 0");
                 out_val->data.int_val = l % r;
                 break;
             case TOKEN_ASSIGN:
@@ -192,7 +189,7 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
                 out_val->data.int_val = (l >= r) ? 1 : 0;
                 break;
             default:
-                return RUNTIME_ERR(expr, "UNEXPECTED BINARY EXPRESSION");
+                return ERROR_UNEXPECTED(expr, "BINARY EXPRESSION");
         }
         return SUCCESS();
     }
@@ -212,36 +209,33 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
                 out_val->data.int_val = (l_len != r_len || strncmp(l, r, l_len) != 0) ? 1 : 0;
                 break;
             default:
-                return RUNTIME_ERR(expr, "UNEXPECTED BINARY EXPRESSION");
+                return ERROR_UNEXPECTED(expr, "BINARY EXPRESSION");
         }
         arena_free(left.data.str_val);
         arena_free(right.data.str_val);
         return SUCCESS();
     }
 
-    return RUNTIME_ERR(expr, "UNEXPECTED EXPRESSION");
+    return ERROR_UNEXPECTED(expr, "EXPRESSION");
 }
 
 static error_t eval_call(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t* symbols) {
     builtin_spec_t spec;
     if (!builtin_lookup_function(&spec, expr->data.call.fn_name)) {
-        return RUNTIME_ERR(expr, "FUNCTION NOT FOUND");
+        return ERROR(expr, "FUNCTION NOT FOUND");
     }
     if (expr->data.call.arg_count != spec.num_args) {
-        return RUNTIME_ERR(expr, "FUNCTION ARGUMENTS COUNT MISMATCH");
+        return ERROR(expr, "FUNCTION ARGUMENTS COUNT MISMATCH");
     }
     if (spec.num_args != expr->data.call.arg_count) {
-        return RUNTIME_ERR(expr, "ARG COUNT MISMATCH");
+        return ERROR(expr, "ARG COUNT MISMATCH");
     }
     runtime_val_t args[BASIC_MAX_CALL_ARGS];
     int argc = 0;
     for (expr_node_t* arg = expr->data.call.args; arg != NULL; arg = arg->next) {
         CHECK_ERR(eval_expression(arg, &args[argc++], symbols));
     }
-    error_t err = spec.execute(out_val, args);
-    if (err.is_error) {
-        return RUNTIME_ERR(expr, err.message);
-    }
+    CHECK_ERR(spec.execute(out_val, args));
 
     // free all the arguments evaluated strings
     for (int i = 0; i < argc; i++) {
@@ -260,7 +254,7 @@ static error_t eval_unary(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
     switch (expr->data.unary.op) {
         case TOKEN_PLUS:
             if (operand.type != VAL_INT && operand.type != VAL_REAL) {
-                return RUNTIME_ERR(expr, "INVALID VALUE TYPE FOR UNARY OPERATOR");
+                return ERROR_INVALID_VALUE(expr, "TYPE FOR UNARY OPERATOR");
             }
             *out_val = operand;
             return SUCCESS();
@@ -271,18 +265,18 @@ static error_t eval_unary(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
             } else if (operand.type == VAL_REAL) {
                 out_val->data.real_val = qnum_neg(operand.data.real_val);
             } else {
-                return RUNTIME_ERR(expr, "INVALID VALUE TYPE FOR UNARY OPERATOR");
+                return ERROR_INVALID_VALUE(expr, "TYPE FOR UNARY OPERATOR");
             }
             return SUCCESS();
         case TOKEN_NOT:
             if (operand.type != VAL_INT) {
-                return RUNTIME_ERR(expr, "LOGICAL OPERAND MUST BE AN INTEGER");
+                return ERROR(expr, "LOGICAL OPERAND MUST BE AN INTEGER");
             }
             out_val->type = VAL_INT;
             out_val->data.int_val = (operand.data.int_val == 0) ? 1 : 0;
             return SUCCESS();
         default:
-            return RUNTIME_ERR(expr, "UNEXPECTED UNARY OPERATOR");
+            return ERROR_UNEXPECTED(expr, "UNARY OPERATOR");
     }
 }
 
@@ -303,7 +297,7 @@ static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
         char ch = (char)k;
         char* ptr = arena_alloc(2);
         if (ptr == NULL) {
-            return RUNTIME_ERR(expr, "OUT OF MEMORY");
+            return ERROR(expr, "OUT OF MEMORY");
         }
         ptr[0] = ch;
         ptr[1] = 0;

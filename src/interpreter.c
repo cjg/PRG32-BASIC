@@ -278,10 +278,7 @@ error_t interpreter_draw(interpreter_t* interpreter) {
                 print_stmt_t* print = (print_stmt_t*)interpreter->program_counter->data;
                 expr_node_t* curr = print->expr;
                 while (curr) {
-                    error_t err = eval_expression(curr, &val, interpreter->symbol_table.symbols);
-                    if (err.is_error) {
-                        return ERROR_AT_LINE(interpreter->program_counter->line_number, err.message);
-                    }
+                    CHECK_ERR(eval_expression(curr, &val, interpreter->symbol_table.symbols));
                     if (val.type == VAL_INT) {
                         console_print_int(val.data.int_val);
                     } else if (val.type == VAL_REAL) {
@@ -290,7 +287,7 @@ error_t interpreter_draw(interpreter_t* interpreter) {
                         console_print_string(val.data.str_val);
                         arena_free(val.data.str_val);
                     } else {
-                        return ERROR_AT_LINE(interpreter->program_counter->line_number, "INVALID VALUE TYPE FOR PRINT");
+                        return ERROR_INVALID_VALUE(interpreter->program_counter, "TYPE FOR PRINT");
                     }
                     curr = curr->next;
                 }

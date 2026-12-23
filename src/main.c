@@ -62,12 +62,13 @@ int main(int argc, char** argv) {
     interpreter_t* interpreter;
     error_t err = interpreter_new(&interpreter);
     if (err.is_error) {
-        fprintf(stderr, "ERROR INITIALIZING INTERPRETER: %s\n", err.message);
+        fprintf(stderr, "ERROR INITIALIZING INTERPRETER: %s%s\n", err.prefix != NULL ? err.prefix : "", err.extended);
         exit(1);
     }
     err = interpreter_begin(interpreter, script, file_size);
     if (err.is_error) {
-        fprintf(stderr, "SYNTAX ERROR AT LINE %u: %s\n", err.line_number, err.message);
+        fprintf(stderr, "SYNTAX ERROR AT LINE %u: %s%s\n", err.line_number, err.prefix != NULL ? err.prefix : "",
+                err.extended);
         exit(1);
     }
     printf("PARSED\n");
@@ -75,7 +76,8 @@ int main(int argc, char** argv) {
         bool done = false;
         error_t err = interpreter_update(interpreter);
         if (err.is_error) {
-            fprintf(stderr, "RUNTIME ERROR AT LINE %u: %s\n", err.line_number, err.message);
+            fprintf(stderr, "RUNTIME ERROR AT LINE %u: %s%s\n", err.line_number, err.prefix != NULL ? err.prefix : "",
+                    err.extended);
             exit(1);
         }
         if (interpreter->is_done(interpreter)) {
@@ -84,7 +86,8 @@ int main(int argc, char** argv) {
         }
         err = interpreter_draw(interpreter);
         if (err.is_error) {
-            fprintf(stderr, "RUNTIME ERROR AT LINE %u: %s\n", err.line_number, err.message);
+            fprintf(stderr, "RUNTIME ERROR AT LINE %u: %s%s\n", err.line_number, err.prefix != NULL ? err.prefix : "",
+                    err.extended);
             exit(1);
         }
         libprg32_draw();

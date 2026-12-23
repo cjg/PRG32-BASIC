@@ -185,10 +185,8 @@ static error_t parse_prefix(parser_ctx_t* parser, expr_node_t* node) {
         }
         node->type = EXPR_VARIABLE;
         node->line_number = tok.line_number;
-        error_t err = symbol_table_get_or_create(&node->data.var_slot, parser->symbol_table, tok.start, tok.length);
-        if (err.is_error) {
-            return ERROR_AT_LINE(tok.line_number, err.message);
-        }
+        CHECK_ERR_WITH(symbol_table_get_or_create(&node->data.var_slot, parser->symbol_table, tok.start, tok.length),
+                       &tok);
         parser_advance(parser);
         return SUCCESS();
     }
@@ -246,17 +244,12 @@ static error_t parse_array_deref(parser_ctx_t* parser, expr_node_t* deref, token
     }
 
     uint8_t var_slot;
-    error_t err = symbol_table_get_or_create(&var_slot, parser->symbol_table, ident.start, ident.length);
-    if (err.is_error) {
-        return ERROR_AT_LINE(ident.line_number, err.message);
-    }
+    CHECK_ERR_WITH(symbol_table_get_or_create(&var_slot, parser->symbol_table, ident.start, ident.length),
+                   &parser->current);
 
     expr_node_t* index = arena_alloc(sizeof(expr_node_t));
     CHECK_OOM_ERROR(index, &parser->current);
-    err = parse_expression(parser, index);
-    if (err.is_error) {
-        return err;
-    }
+    CHECK_ERR(parse_expression(parser, index));
 
     if (!parser_match(parser, TOKEN_RPAREN)) {
         return ERROR_AT_LINE(parser->current.line_number, "EXPECTED )");
@@ -579,11 +572,9 @@ parse_statement_next:
             return ERROR_AT_LINE(parser->current.line_number, "EXPECTED IDENTIFIER");
         }
         uint8_t var_slot;
-        error_t err = symbol_table_get_or_create(&var_slot, parser->symbol_table, parser->current.start,
-                                                 parser->current.length);
-        if (err.is_error) {
-            return ERROR(&parser->current, err.message);
-        }
+        CHECK_ERR_WITH(symbol_table_get_or_create(&var_slot, parser->symbol_table, parser->current.start,
+                                                  parser->current.length),
+                       &parser->current);
         input_stmt_t* input_stmt;
         CHECK_ERR(alloc_ast_node_data((void**)&input_stmt, *node, NODE_INPUT, sizeof(input_stmt_t)));
         input_stmt->var_slot = var_slot;
