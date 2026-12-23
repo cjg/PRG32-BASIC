@@ -21,6 +21,7 @@ set(SOURCE_FILES
         src/console.c
         src/builtin.c
         src/fp.c
+        src/math_p4.c
         src/input_handler.c
         src/list.c
         src/shell.c

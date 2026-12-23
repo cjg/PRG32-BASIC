@@ -4,7 +4,6 @@
 
 #include "builtin.h"
 
-#include <math.h>
 #include <prg32.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -16,6 +15,7 @@
 #include "constants.h"
 #include "error.h"
 #include "fp.h"
+#include "math_p4.h"
 #include "strconv.h"
 #include "types.h"
 
@@ -69,7 +69,7 @@ static error_t execute_sqrt(runtime_val_t* out_val, runtime_val_t* args) {
     }
 
     out_val->type = VAL_REAL;
-    out_val->data.real_val = sqrtf(args[0].data.real_val);
+    out_val->data.real_val = p4_sqrtf(args[0].data.real_val);
     return SUCCESS();
 }
 
@@ -85,7 +85,7 @@ static error_t builtin_sin(runtime_val_t* out_val, runtime_val_t* args) {
     }
 
     out_val->type = VAL_REAL;
-    out_val->data.real_val = sinf(args[0].data.real_val);
+    out_val->data.real_val = p4_sinf(args[0].data.real_val);
     return SUCCESS();
 }
 
@@ -101,7 +101,7 @@ static error_t builtin_cos(runtime_val_t* out_val, runtime_val_t* args) {
     }
 
     out_val->type = VAL_REAL;
-    out_val->data.real_val = cosf(args[0].data.real_val);
+    out_val->data.real_val = p4_cosf(args[0].data.real_val);
     return SUCCESS();
 }
 
