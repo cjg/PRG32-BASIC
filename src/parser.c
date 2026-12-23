@@ -800,6 +800,39 @@ parse_statement_next:
         return SUCCESS();
     }
 
+    // ELLIPSE x, y, rx, ry, stroke[, fill]
+    if (parser->current.type == TOKEN_KW_ELLIPSE) {
+        parser_advance(parser);
+
+        ellipse_stmt_t* stmt;
+        CHECK_ERR(alloc_ast_node_data((void**)&stmt, *node, NODE_ELLIPSE, sizeof(ellipse_stmt_t)));
+
+        CHECK_ERR(parse_expression(parser, &stmt->x));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->y));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->rx));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->ry));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->stroke));
+
+        // optional fill
+        if (parser->current.type == TOKEN_COMMA) {
+            stmt->filled = true;
+            parser_advance(parser);
+            CHECK_ERR(parse_expression(parser, &stmt->fill));
+        } else {
+            stmt->filled = false;
+        }
+
+        return SUCCESS();
+    }
+
     prg32_debug("Unexpected token, type: %d", parser->current.type);
 
     return ERROR_AT_LINE(parser->current.line_number, "UNEXPECTED TOKEN");

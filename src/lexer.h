@@ -38,6 +38,7 @@ typedef enum {
     TOKEN_KW_CIRCLE,
     TOKEN_KW_PSET,
     TOKEN_KW_TRI,
+    TOKEN_KW_ELLIPSE,
 
     /* Operators & Delimiters */
     TOKEN_ASSIGN,   /* = */

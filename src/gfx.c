@@ -64,6 +64,18 @@ typedef struct {
     bool filled;
 } gfx_tri_command_t;
 
+typedef struct {
+    gfx_command_type_t type;
+
+    int16_t x;
+    int16_t y;
+    int16_t rx;
+    int16_t ry;
+    uint16_t fill;
+    uint16_t stroke;
+    bool filled;
+} gfx_ellipse_command_t;
+
 static const uint16_t palette16_rgb565[16] = {
         0x0000, /*  0: Black         */
         0x0015, /*  1: Blue          */
@@ -88,6 +100,7 @@ static const uint16_t palette16_rgb565[16] = {
 static void handle_text(gfx_text_command_t* cmd);
 static void handle_circle(gfx_circle_command_t* cmd);
 static void handle_tri(gfx_tri_command_t* tri);
+static void handle_ellipse(gfx_ellipse_command_t* cmd);
 static void hline(int from, int to, int y, uint32_t color);
 
 error_t gfx_clear_command_new(gfx_command_t** out_cmd, cls_stmt_t* params, symbol_entry_t symbols[BASIC_MAX_VARS]) {
@@ -210,6 +223,33 @@ error_t gfx_tri_command_new(gfx_command_t** out_cmd, tri_stmt_t* params, symbol_
     return SUCCESS();
 }
 
+error_t gfx_ellipse_command_new(gfx_command_t** out_cmd, ellipse_stmt_t* params, symbol_entry_t* symbols) {
+    int32_t x, y, rx, ry, stroke, fill;
+    CHECK_ERR(eval_expression_to_int(&x, &params->x, symbols));
+    CHECK_ERR(eval_expression_to_int(&y, &params->y, symbols));
+    CHECK_ERR(eval_expression_to_int(&rx, &params->rx, symbols));
+    CHECK_ERR(eval_expression_to_int(&ry, &params->ry, symbols));
+    CHECK_ERR(eval_expression_to_int(&stroke, &params->stroke, symbols));
+    if (params->filled) {
+        CHECK_ERR(eval_expression_to_int(&fill, &params->fill, symbols));
+    }
+
+    gfx_ellipse_command_t* cmd = arena_alloc(sizeof(gfx_ellipse_command_t));
+    if (cmd == NULL) {
+        return ERROR_AT_LINE(params->x.line_number, "OUT OF MEMORY");
+    }
+    cmd->type = GFX_ELLIPSE;
+    cmd->x = x;
+    cmd->y = y;
+    cmd->rx = rx;
+    cmd->ry = ry;
+    cmd->stroke = COLOR_FROM_PALETTE(stroke);
+    cmd->fill = COLOR_FROM_PALETTE(fill);
+    cmd->filled = params->filled;
+    *out_cmd = (gfx_command_t*)cmd;
+    return SUCCESS();
+}
+
 void gfx_command_list_execute(list_t* commands) {
     gfx_command_t* cmd;
     while ((cmd = list_pop_front(commands)) != NULL) {
@@ -229,6 +269,9 @@ void gfx_command_list_execute(list_t* commands) {
             } break;
             case GFX_TRI:
                 handle_tri((gfx_tri_command_t*)cmd);
+                break;
+            case GFX_ELLIPSE:
+                handle_ellipse((gfx_ellipse_command_t*)cmd);
                 break;
             default:
                 prg32_debug("UNKNOWN gfx command type: %d", cmd->type);
@@ -367,6 +410,69 @@ void handle_tri(gfx_tri_command_t* tri) {
     line(x1, y1, x2, y2, tri->stroke);
     line(x2, y2, x3, y3, tri->stroke);
     line(x3, y3, x1, y1, tri->stroke);
+}
+
+static void handle_ellipse(gfx_ellipse_command_t* cmd) {
+    int rx = cmd->rx;
+    int ry = cmd->ry;
+    if (rx <= 0 || ry <= 0) return;
+
+    int cx = cmd->x;
+    int cy = cmd->y;
+
+    uint16_t fc = cmd->fill;
+    uint16_t sc = cmd->stroke;
+
+    int64_t rx2 = (int64_t)rx * rx;
+    int64_t ry2 = (int64_t)ry * ry;
+    int64_t two_rx2 = 2 * rx2;
+    int64_t two_ry2 = 2 * ry2;
+    int32_t x = 0, y = ry;
+    int64_t px = 0, py = two_rx2 * y;
+
+    /* Region 1 */
+    int64_t p = ry2 - (rx2 * ry) + (rx2 / 4);
+    while (px < py) {
+        if (cmd->filled) {
+            hline(cx - x, cx + x, cy + y, fc);
+            hline(cx - x, cx + x, cy - y, fc);
+        }
+        prg32_gfx_pixel(cx + x, cy + y, sc);
+        prg32_gfx_pixel(cx - x, cy + y, sc);
+        prg32_gfx_pixel(cx + x, cy - y, sc);
+        prg32_gfx_pixel(cx - x, cy - y, sc);
+        x++;
+        px += two_ry2;
+        if (p < 0) {
+            p += ry2 + px;
+        } else {
+            y--;
+            py -= two_rx2;
+            p += ry2 + px - py;
+        }
+    }
+
+    /* Region 2 */
+    p = ry2 * ((int64_t)x * x + x) + (ry2 / 4) + rx2 * ((int64_t)(y - 1) * (y - 1)) - rx2 * ry2;
+    while (y >= 0) {
+        if (cmd->filled) {
+            hline(cx - x, cx + x, cy + y, fc);
+            hline(cx - x, cx + x, cy - y, fc);
+        }
+        prg32_gfx_pixel(cx + x, cy + y, sc);
+        prg32_gfx_pixel(cx - x, cy + y, sc);
+        prg32_gfx_pixel(cx + x, cy - y, sc);
+        prg32_gfx_pixel(cx - x, cy - y, sc);
+        y--;
+        py -= two_rx2;
+        if (p > 0) {
+            p += rx2 - py;
+        } else {
+            x++;
+            px += two_ry2;
+            p += rx2 - py + px;
+        }
+    }
 }
 
 static void hline(int from, int to, int y, uint32_t color) {

@@ -139,6 +139,12 @@ error_t interpreter_update(interpreter_t* interpreter) {
                                               interpreter->symbol_table.symbols));
                 list_push_back(interpreter->draw_commands, cmd);
             } break;
+            case NODE_ELLIPSE: {
+                gfx_command_t* cmd;
+                CHECK_ERR(gfx_ellipse_command_new(&cmd, (ellipse_stmt_t*)interpreter->program_counter->data,
+                                                  interpreter->symbol_table.symbols));
+                list_push_back(interpreter->draw_commands, cmd);
+            } break;
             case NODE_ASSIGN: {
                 assign_stmt_t* assign = (assign_stmt_t*)interpreter->program_counter->data;
                 bool is_array = interpreter->symbol_table.symbols[assign->var_slot].val.type == VAL_ARRAY;
