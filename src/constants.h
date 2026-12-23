@@ -20,7 +20,8 @@
     X(KW_PSET, "PSET", 39)       \
     X(KW_TRI, "TRI", 44)         \
     X(KW_ELLIPSE, "ELLIPSE", 48) \
-    X(KW_RECT, "RECT", 56)
+    X(KW_RECT, "RECT", 56)       \
+    X(KW_LINE, "LINE", 61)
 
 enum {
 #define KW_ENUM_ID(id, str, offset) id,

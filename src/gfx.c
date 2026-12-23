@@ -88,6 +88,16 @@ typedef struct {
     bool filled;
 } gfx_rect_command_t;
 
+typedef struct {
+    gfx_command_type_t type;
+
+    int16_t x1;
+    int16_t y1;
+    int16_t x2;
+    int16_t y2;
+    uint16_t stroke;
+} gfx_line_command_t;
+
 static const uint16_t palette16_rgb565[16] = {
         0x0000, /*  0: Black         */
         0x0015, /*  1: Blue          */
@@ -116,6 +126,7 @@ static void handle_ellipse(gfx_ellipse_command_t* cmd);
 static void handle_rect(gfx_rect_command_t* cmd);
 static void hline(int from, int to, int y, uint32_t color);
 static void vline(int x, int from, int to, uint32_t color);
+static void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color);
 
 error_t gfx_clear_command_new(gfx_command_t** out_cmd, cls_stmt_t* params, symbol_entry_t symbols[BASIC_MAX_VARS]) {
     gfx_clear_command_t* cmd = arena_alloc(sizeof(gfx_clear_command_t));
@@ -291,6 +302,28 @@ error_t gfx_rect_command_new(gfx_command_t** out_cmd, rect_stmt_t* params, symbo
     return SUCCESS();
 }
 
+error_t gfx_line_command_new(gfx_command_t** out_cmd, line_stmt_t* params, symbol_entry_t* symbols) {
+    int32_t x1, y1, x2, y2, stroke;
+    CHECK_ERR(eval_expression_to_int(&x1, &params->x1, symbols));
+    CHECK_ERR(eval_expression_to_int(&y1, &params->y1, symbols));
+    CHECK_ERR(eval_expression_to_int(&x2, &params->x2, symbols));
+    CHECK_ERR(eval_expression_to_int(&y2, &params->y2, symbols));
+    CHECK_ERR(eval_expression_to_int(&stroke, &params->stroke, symbols));
+
+    gfx_line_command_t* cmd = arena_alloc(sizeof(gfx_line_command_t));
+    if (cmd == NULL) {
+        return ERROR_AT_LINE(params->x1.line_number, "OUT OF MEMORY");
+    }
+    cmd->type = GFX_LINE;
+    cmd->x1 = x1;
+    cmd->y1 = y1;
+    cmd->x2 = x2;
+    cmd->y2 = y2;
+    cmd->stroke = COLOR_FROM_PALETTE(stroke);
+    *out_cmd = (gfx_command_t*)cmd;
+    return SUCCESS();
+}
+
 void gfx_command_list_execute(list_t* commands) {
     gfx_command_t* cmd;
     while ((cmd = list_pop_front(commands)) != NULL) {
@@ -317,6 +350,10 @@ void gfx_command_list_execute(list_t* commands) {
             case GFX_RECT:
                 handle_rect((gfx_rect_command_t*)cmd);
                 break;
+            case GFX_LINE: {
+                gfx_line_command_t* line_cmd = (gfx_line_command_t*)cmd;
+                line(line_cmd->x1, line_cmd->y1, line_cmd->x2, line_cmd->y2, line_cmd->stroke);
+            } break;
             default:
                 prg32_debug("UNKNOWN gfx command type: %d", cmd->type);
                 break;
@@ -382,7 +419,7 @@ static void handle_circle(gfx_circle_command_t* cmd) {
     }
 }
 
-void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color) {
+static void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color) {
     int32_t dx = abs(x1 - x0), sx = (x0 < x1) ? 1 : -1;
     int32_t dy = -abs(y1 - y0), sy = (y0 < y1) ? 1 : -1;
     int32_t err = dx + dy;

@@ -29,7 +29,8 @@ typedef enum {
     NODE_PSET,
     NODE_TRI,
     NODE_ELLIPSE,
-    NODE_RECT
+    NODE_RECT,
+    NODE_LINE
 } statement_type_t;
 
 //
@@ -174,6 +175,14 @@ typedef struct {
     expr_node_t fill;
     bool filled;
 } rect_stmt_t;
+
+typedef struct {
+    expr_node_t x1;
+    expr_node_t y1;
+    expr_node_t x2;
+    expr_node_t y2;
+    expr_node_t stroke;
+} line_stmt_t;
 
 //
 //  Statement AST node structures

@@ -11,7 +11,7 @@
 #include "list.h"
 #include "symbol_table.h"
 
-typedef enum { GFX_CLEAR, GFX_TEXT, GFX_CIRCLE, GFX_PSET, GFX_TRI, GFX_ELLIPSE, GFX_RECT } gfx_command_type_t;
+typedef enum { GFX_CLEAR, GFX_TEXT, GFX_CIRCLE, GFX_PSET, GFX_TRI, GFX_ELLIPSE, GFX_RECT, GFX_LINE } gfx_command_type_t;
 
 typedef struct {
     gfx_command_type_t type;
@@ -25,4 +25,5 @@ error_t gfx_tri_command_new(gfx_command_t** out_cmd, tri_stmt_t* params, symbol_
 error_t gfx_ellipse_command_new(gfx_command_t** out_cmd, ellipse_stmt_t* params,
                                 symbol_entry_t symbols[BASIC_MAX_VARS]);
 error_t gfx_rect_command_new(gfx_command_t** out_cmd, rect_stmt_t* params, symbol_entry_t symbols[BASIC_MAX_VARS]);
+error_t gfx_line_command_new(gfx_command_t** out_cmd, line_stmt_t* params, symbol_entry_t symbols[BASIC_MAX_VARS]);
 void gfx_command_list_execute(list_t* commands);

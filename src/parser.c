@@ -866,6 +866,30 @@ parse_statement_next:
         return SUCCESS();
     }
 
+    // LINE x1, y1, x2, y2, stroke
+    if (parser->current.type == TOKEN_KW_LINE) {
+        parser_advance(parser);
+
+        line_stmt_t* stmt;
+        CHECK_ERR(alloc_ast_node_data((void**)&stmt, *node, NODE_LINE, sizeof(line_stmt_t)));
+
+        CHECK_ERR(parse_expression(parser, &stmt->x1));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->y1));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->x2));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->y2));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &stmt->stroke));
+
+        return SUCCESS();
+    }
+
     prg32_debug("Unexpected token, type: %d", parser->current.type);
 
     return ERROR_AT_LINE(parser->current.line_number, "UNEXPECTED TOKEN");
