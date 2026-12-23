@@ -8,6 +8,7 @@
 #include <string.h>
 #include <strings.h>
 
+#include "constants.h"
 #include "mini_ctype.h"
 
 //
@@ -35,13 +36,14 @@ static token_type_t get_keyword_type(const char* str, size_t len) {
         if (strncasecmp(str, "TEXT", 4) == 0) return TOKEN_KW_TEXT;
         if (strncasecmp(str, "LINE", 4) == 0) return TOKEN_KW_LINE;
         if (strncasecmp(str, "RECT", 4) == 0) return TOKEN_KW_RECT;
+        if (strncasecmp(str, KEYWORD_TEXT(KW_PSET), 4) == 0) return TOKEN_KW_PSET;
     } else if (len == 5) {
         if (strncasecmp(str, "INPUT", 5) == 0) return TOKEN_KW_INPUT;
         if (strncasecmp(str, "PRINT", 5) == 0) return TOKEN_KW_PRINT;
         if (strncasecmp(str, "WHILE", 5) == 0) return TOKEN_KW_WHILE;
         if (strncasecmp(str, "INKEY", 5) == 0) return TOKEN_KW_INKEY;
     } else if (len == 6) {
-        if (strncasecmp(str, "CIRCLE", 6) == 0) return TOKEN_KW_CIRCLE;        
+        if (strncasecmp(str, "CIRCLE", 6) == 0) return TOKEN_KW_CIRCLE;
     }
 
     return TOKEN_IDENTIFIER;
@@ -68,7 +70,10 @@ token_t lexer_next(lexer_t* l) {
         if (c == '\n') {
             l->pos++;
             l->line_number++;
-            return (token_t){.type = TOKEN_NEWLINE, .start = &l->src[l->pos - 1], .length = 1, .line_number = l->line_number - 1};
+            return (token_t){.type = TOKEN_NEWLINE,
+                             .start = &l->src[l->pos - 1],
+                             .length = 1,
+                             .line_number = l->line_number - 1};
         }
 
         // skip single-quote comments until end of line

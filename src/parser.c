@@ -744,6 +744,23 @@ parse_statement_next:
         return SUCCESS();
     }
 
+    // PSET x, y, color
+    if (parser->current.type == TOKEN_KW_PSET) {
+        parser_advance(parser);
+
+        pset_stmt_t* pset_stmt;
+        CHECK_ERR(alloc_ast_node_data((void**)&pset_stmt, *node, NODE_PSET, sizeof(pset_stmt_t)));
+
+        CHECK_ERR(parse_expression(parser, &pset_stmt->x));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &pset_stmt->y));
+        CHECK_ERR(parser_match_comma(parser));
+
+        CHECK_ERR(parse_expression(parser, &pset_stmt->color));
+        return SUCCESS();
+    }
+
     prg32_debug("Unexpected token, type: %d", parser->current.type);
 
     return ERROR_AT_LINE(parser->current.line_number, "UNEXPECTED TOKEN");

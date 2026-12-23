@@ -24,7 +24,8 @@ typedef enum {
     NODE_INPUT,
     NODE_EVAL,
     NODE_TEXT,
-    NODE_CIRCLE
+    NODE_CIRCLE,
+    NODE_PSET
 } statement_type_t;
 
 //
@@ -131,6 +132,12 @@ typedef struct {
 typedef struct {
     expr_node_t* color;
 } cls_stmt_t;
+
+typedef struct {
+    expr_node_t x;
+    expr_node_t y;
+    expr_node_t color;
+} pset_stmt_t;
 
 //
 //  Statement AST node structures

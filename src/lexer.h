@@ -36,6 +36,7 @@ typedef enum {
     TOKEN_KW_TEXT,
     TOKEN_KW_RECT,
     TOKEN_KW_CIRCLE,
+    TOKEN_KW_PSET,
 
     /* Operators & Delimiters */
     TOKEN_ASSIGN,   /* = */
@@ -64,19 +65,19 @@ typedef enum {
 //
 typedef struct {
     token_type_t type;
-    const char* start;  // pointer to start of token in source buffer
-    size_t length;      // length of token
-    uint32_t line_number;      // source line number for error diagnostics, starting from 1
+    const char* start;     // pointer to start of token in source buffer
+    size_t length;         // length of token
+    uint32_t line_number;  // source line number for error diagnostics, starting from 1
 } token_t;
 
 //
 // @brief Lexer state context.
 //
 typedef struct {
-    const char* src;  // source text buffer
-    size_t len;       // source text buffer length
-    size_t pos;       // current scanning index
-    uint32_t line_number;    // current line number, starting from 1
+    const char* src;       // source text buffer
+    size_t len;            // source text buffer length
+    size_t pos;            // current scanning index
+    uint32_t line_number;  // current line number, starting from 1
 } lexer_t;
 
 //

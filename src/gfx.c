@@ -41,6 +41,14 @@ typedef struct {
     bool filled;
 } gfx_circle_command_t;
 
+typedef struct {
+    gfx_command_type_t type;
+
+    int16_t x;
+    int16_t y;
+    uint16_t color;
+} gfx_pset_command_t;
+
 static const uint16_t palette16_rgb565[16] = {
         0x0000, /*  0: Black         */
         0x0015, /*  1: Blue          */
@@ -138,12 +146,28 @@ error_t gfx_circle_command_new(gfx_command_t** out_cmd, circle_stmt_t* params, s
     return SUCCESS();
 }
 
+error_t gfx_pset_command_new(gfx_command_t** out_cmd, pset_stmt_t* params, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+    int32_t x, y, color;
+    CHECK_ERR(eval_expression_to_int(&x, &params->x, symbols));
+    CHECK_ERR(eval_expression_to_int(&y, &params->y, symbols));
+    CHECK_ERR(eval_expression_to_int(&color, &params->color, symbols));
+    gfx_pset_command_t* cmd = arena_alloc(sizeof(gfx_pset_command_t));
+    if (cmd == NULL) {
+        return ERROR_AT_LINE(params->x.line_number, "OUT OF MEMORY");
+    }
+    cmd->type = GFX_PSET;
+    cmd->x = x;
+    cmd->y = y;
+    cmd->color = COLOR_FROM_PALETTE(color);
+    *out_cmd = (gfx_command_t*)cmd;
+    return SUCCESS();
+}
+
 void gfx_command_list_execute(list_t* commands) {
     gfx_command_t* cmd;
     while ((cmd = list_pop_front(commands)) != NULL) {
         switch (cmd->type) {
             case GFX_CLEAR:
-                // prg32_debug("color: %d", ((gfx_clear_command_t*)cmd)->color);
                 prg32_gfx_clear(((gfx_clear_command_t*)cmd)->color);
                 break;
             case GFX_TEXT:
@@ -152,6 +176,10 @@ void gfx_command_list_execute(list_t* commands) {
             case GFX_CIRCLE:
                 handle_circle((gfx_circle_command_t*)cmd);
                 break;
+            case GFX_PSET: {
+                gfx_pset_command_t* pset_cmd = (gfx_pset_command_t*)cmd;
+                prg32_gfx_pixel(pset_cmd->x, pset_cmd->y, pset_cmd->color);
+            } break;
             default:
                 prg32_debug("UNKNOWN gfx command type: %d", cmd->type);
                 break;
