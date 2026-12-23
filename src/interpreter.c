@@ -117,46 +117,32 @@ error_t interpreter_update(interpreter_t* interpreter) {
                 // handle in draw
                 return SUCCESS();
             case NODE_TEXT: {
-                gfx_command_t* cmd;
-                CHECK_ERR(gfx_text_command_new(&cmd, (text_stmt_t*)interpreter->program_counter->data,
+                CHECK_ERR(gfx_text_command_new((text_stmt_t*)interpreter->program_counter->data,
                                                interpreter->symbol_table.symbols));
-                list_push_back(interpreter->draw_commands, cmd);
             } break;
             case NODE_CIRCLE: {
-                gfx_command_t* cmd;
-                CHECK_ERR(gfx_circle_command_new(&cmd, (circle_stmt_t*)interpreter->program_counter->data,
+                CHECK_ERR(gfx_circle_command_new((circle_stmt_t*)interpreter->program_counter->data,
                                                  interpreter->symbol_table.symbols));
-                list_push_back(interpreter->draw_commands, cmd);
             } break;
             case NODE_PSET: {
-                gfx_command_t* cmd;
-                CHECK_ERR(gfx_pset_command_new(&cmd, (pset_stmt_t*)interpreter->program_counter->data,
+                CHECK_ERR(gfx_pset_command_new((pset_stmt_t*)interpreter->program_counter->data,
                                                interpreter->symbol_table.symbols));
-                list_push_back(interpreter->draw_commands, cmd);
             } break;
             case NODE_TRI: {
-                gfx_command_t* cmd;
-                CHECK_ERR(gfx_tri_command_new(&cmd, (tri_stmt_t*)interpreter->program_counter->data,
+                CHECK_ERR(gfx_tri_command_new((tri_stmt_t*)interpreter->program_counter->data,
                                               interpreter->symbol_table.symbols));
-                list_push_back(interpreter->draw_commands, cmd);
             } break;
             case NODE_ELLIPSE: {
-                gfx_command_t* cmd;
-                CHECK_ERR(gfx_ellipse_command_new(&cmd, (ellipse_stmt_t*)interpreter->program_counter->data,
+                CHECK_ERR(gfx_ellipse_command_new((ellipse_stmt_t*)interpreter->program_counter->data,
                                                   interpreter->symbol_table.symbols));
-                list_push_back(interpreter->draw_commands, cmd);
             } break;
             case NODE_RECT: {
-                gfx_command_t* cmd;
-                CHECK_ERR(gfx_rect_command_new(&cmd, (rect_stmt_t*)interpreter->program_counter->data,
+                CHECK_ERR(gfx_rect_command_new((rect_stmt_t*)interpreter->program_counter->data,
                                                interpreter->symbol_table.symbols));
-                list_push_back(interpreter->draw_commands, cmd);
             } break;
             case NODE_LINE: {
-                gfx_command_t* cmd;
-                CHECK_ERR(gfx_line_command_new(&cmd, (line_stmt_t*)interpreter->program_counter->data,
+                CHECK_ERR(gfx_line_command_new((line_stmt_t*)interpreter->program_counter->data,
                                                interpreter->symbol_table.symbols));
-                list_push_back(interpreter->draw_commands, cmd);
             } break;
             case NODE_ASSIGN: {
                 assign_stmt_t* assign = (assign_stmt_t*)interpreter->program_counter->data;
@@ -259,7 +245,7 @@ error_t interpreter_draw(interpreter_t* interpreter) {
 
     uint32_t now = prg32_ticks_ms();
     if (now - latest_flush >= 200) {
-        gfx_command_list_execute(interpreter->draw_commands);
+        gfx_flush();
         latest_flush = now;
     }
 
@@ -268,12 +254,10 @@ error_t interpreter_draw(interpreter_t* interpreter) {
         steps++;
         switch (interpreter->program_counter->type) {
             case NODE_CLS: {
-                gfx_command_list_execute(interpreter->draw_commands);
+                gfx_flush();
                 latest_flush = prg32_ticks_ms();
-                gfx_command_t* cmd;
-                CHECK_ERR(gfx_clear_command_new(&cmd, (cls_stmt_t*)interpreter->program_counter->data,
+                CHECK_ERR(gfx_clear_command_new((cls_stmt_t*)interpreter->program_counter->data,
                                                 interpreter->symbol_table.symbols));
-                list_push_back(interpreter->draw_commands, cmd);
             } break;
             case NODE_PRINT: {
                 runtime_val_t val;
@@ -306,6 +290,7 @@ error_t interpreter_draw(interpreter_t* interpreter) {
             }
             default:
                 // switch to logic phase
+                prg32_debug("Updated complted in %u", prg32_ticks_ms() - now);
                 return SUCCESS();
         }
         interpreter->program_counter = advance_pc(interpreter->program_counter);
@@ -314,7 +299,7 @@ error_t interpreter_draw(interpreter_t* interpreter) {
 }
 
 static void interpreter_finalize(interpreter_t* interpreter) {
-    gfx_command_list_execute(interpreter->draw_commands);
+    gfx_flush();
     uint32_t time_taken = prg32_ticks_ms() - interpreter->start_time;
     prg32_debug("Execution completed in %u ms", time_taken);
     list_clear(interpreter->draw_commands, NULL);

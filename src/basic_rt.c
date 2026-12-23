@@ -10,6 +10,7 @@
 #include "arena.h"
 #include "console.h"
 #include "constants.h"
+#include "gfx.h"
 #include "shell.h"
 #include "strconv.h"
 
@@ -19,6 +20,7 @@ static void exit_funct(int r) { (void)r; }
 
 void basic_init() {
     mem_init();
+    gfx_init();
     arena_init();
     shell_init(&shell, exit_funct);
     prg32_band_set_colors(0, COL_BAND_FG, COL_BAND_BG);

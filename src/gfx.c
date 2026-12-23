@@ -6,97 +6,13 @@
 
 #include <prg32.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "arena.h"
 #include "ast.h"
 #include "constants.h"
 #include "error.h"
 #include "expression.h"
-#include "list.h"
-
-typedef struct {
-    gfx_command_type_t type;
-
-    uint16_t color;
-} gfx_clear_command_t;
-
-typedef struct {
-    gfx_command_type_t type;
-
-    int16_t x;
-    int16_t y;
-    char* text;
-    uint16_t fg;
-    uint16_t bg;
-} gfx_text_command_t;
-
-typedef struct {
-    gfx_command_type_t type;
-
-    int16_t cx;
-    int16_t cy;
-    int16_t radius;
-    uint16_t fill;
-    uint16_t stroke;
-    bool filled;
-} gfx_circle_command_t;
-
-typedef struct {
-    gfx_command_type_t type;
-
-    int16_t x;
-    int16_t y;
-    uint16_t color;
-} gfx_pset_command_t;
-
-typedef struct {
-    gfx_command_type_t type;
-
-    int16_t x1;
-    int16_t y1;
-    int16_t x2;
-    int16_t y2;
-    int16_t x3;
-    int16_t y3;
-
-    uint16_t fill;
-    uint16_t stroke;
-    bool filled;
-} gfx_tri_command_t;
-
-typedef struct {
-    gfx_command_type_t type;
-
-    int16_t x;
-    int16_t y;
-    int16_t rx;
-    int16_t ry;
-    uint16_t fill;
-    uint16_t stroke;
-    bool filled;
-} gfx_ellipse_command_t;
-
-typedef struct {
-    gfx_command_type_t type;
-
-    int16_t x;
-    int16_t y;
-    int16_t width;
-    int16_t height;
-    uint16_t fill;
-    uint16_t stroke;
-    bool filled;
-} gfx_rect_command_t;
-
-typedef struct {
-    gfx_command_type_t type;
-
-    int16_t x1;
-    int16_t y1;
-    int16_t x2;
-    int16_t y2;
-    uint16_t stroke;
-} gfx_line_command_t;
 
 static const uint16_t palette16_rgb565[16] = {
         0x0000, /*  0: Black         */
@@ -117,34 +33,41 @@ static const uint16_t palette16_rgb565[16] = {
         0xFFFF  /* 15: White         */
 };
 
-#define COLOR_FROM_PALETTE(c) (((c) >= 0 && (c) < 16) ? palette16_rgb565[(c)] : (c))
+#define COLOR_FROM_PALETTE(c) (c) 
+//(((c) >= 0 && (c) < 16) ? palette16_rgb565[(c)] : (c))
 
-static void handle_text(gfx_text_command_t* cmd);
-static void handle_circle(gfx_circle_command_t* cmd);
-static void handle_tri(gfx_tri_command_t* tri);
-static void handle_ellipse(gfx_ellipse_command_t* cmd);
-static void handle_rect(gfx_rect_command_t* cmd);
+// static void handle_text(gfx_text_command_t* cmd);
+static void handle_circle(int32_t cx, int32_t cy, int32_t radius, uint16_t stroke, bool filled, uint16_t fill);
+static void handle_tri(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t x3, int32_t y3, uint16_t stroke,
+                       bool filled, uint16_t fill);
+static void handle_ellipse(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t stroke, bool filled, uint16_t fill);
+static void handle_rect(int32_t x, int32_t y, int32_t width, int32_t height, uint16_t stroke, bool filled,
+                        uint16_t fill);
 static void hline(int from, int to, int y, uint32_t color);
 static void vline(int x, int from, int to, uint32_t color);
 static void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color);
+static void text8(int x, int y, const char* s, uint16_t fg, uint16_t bg);
 
-error_t gfx_clear_command_new(gfx_command_t** out_cmd, cls_stmt_t* params, symbol_entry_t* symbols) {
-    gfx_clear_command_t* cmd = arena_alloc(sizeof(gfx_clear_command_t));
-    if (cmd == NULL) {
-        return ERROR_AT_LINE(0, "OUT OF MEMORY");
-    }
-    cmd->type = GFX_CLEAR;
-    cmd->color = COL_BG;
+static uint8_t* fb;
+
+#define PSET(x, y, c) \
+    (((x) >= 0 && (x) < PRG32_GAME_W && (y) >= 0 && (y) < PRG32_GAME_H) ? fb[(y) * PRG32_GAME_W + (x)] = (c) : (void)c)
+
+void gfx_init() { fb = (uint8_t*)mem_get_fb(); }
+
+error_t gfx_clear_command_new(cls_stmt_t* params, symbol_entry_t* symbols) {
+    int32_t color = COL_BG;
     if (params->color != NULL) {
-        int32_t color = COL_BG;
         CHECK_ERR(eval_expression_to_int(&color, params->color, symbols));
-        cmd->color = COLOR_FROM_PALETTE(color);
+        color = COLOR_FROM_PALETTE(color);
     }
-    *out_cmd = (gfx_command_t*)cmd;
+    for (int i = 0; i < PRG32_GAME_W * PRG32_GAME_H; i++) {
+        fb[i] = color;
+    }
     return SUCCESS();
 }
 
-error_t gfx_text_command_new(gfx_command_t** out_cmd, text_stmt_t* params, symbol_entry_t* symbols) {
+error_t gfx_text_command_new(text_stmt_t* params, symbol_entry_t* symbols) {
     int32_t x, y, color, background;
     background = COL_BG;
 
@@ -161,22 +84,15 @@ error_t gfx_text_command_new(gfx_command_t** out_cmd, text_stmt_t* params, symbo
         return ERROR_AT_LINE(params->text.line_number, "INVALID TYPE");
     }
 
-    gfx_text_command_t* cmd = arena_alloc(sizeof(gfx_text_command_t));
-    if (cmd == NULL) {
-        return ERROR_AT_LINE(params->x.line_number, "OUT OF MEMORY");
-    }
-    cmd->type = GFX_TEXT;
-    cmd->x = x;
-    cmd->y = y;
-    cmd->text = text.data.str_val;
-    cmd->fg = COLOR_FROM_PALETTE(color);
-    cmd->bg = COLOR_FROM_PALETTE(background);
-    *out_cmd = (gfx_command_t*)cmd;
+    text8(x, y, text.data.str_val, COLOR_FROM_PALETTE(color), COLOR_FROM_PALETTE(background));
+
+    arena_free(text.data.str_val);
+
     return SUCCESS();
 }
 
-error_t gfx_circle_command_new(gfx_command_t** out_cmd, circle_stmt_t* params, symbol_entry_t* symbols) {
-    int32_t x, y, radius, stroke, fill;
+error_t gfx_circle_command_new(circle_stmt_t* params, symbol_entry_t* symbols) {
+    int32_t x, y, radius, stroke, fill = 0;
     CHECK_ERR(eval_expression_to_int(&x, &params->x, symbols));
     CHECK_ERR(eval_expression_to_int(&y, &params->y, symbols));
     CHECK_ERR(eval_expression_to_int(&radius, &params->radius, symbols));
@@ -185,40 +101,24 @@ error_t gfx_circle_command_new(gfx_command_t** out_cmd, circle_stmt_t* params, s
         CHECK_ERR(eval_expression_to_int(&fill, &params->fill, symbols));
     }
 
-    gfx_circle_command_t* cmd = arena_alloc(sizeof(gfx_circle_command_t));
-    if (cmd == NULL) {
-        return ERROR_AT_LINE(params->x.line_number, "OUT OF MEMORY");
-    }
-    cmd->type = GFX_CIRCLE;
-    cmd->cx = x;
-    cmd->cy = y;
-    cmd->radius = radius;
-    cmd->stroke = COLOR_FROM_PALETTE(stroke);
-    cmd->fill = COLOR_FROM_PALETTE(fill);
-    cmd->filled = params->filled;
-    *out_cmd = (gfx_command_t*)cmd;
+    handle_circle(x, y, radius, COLOR_FROM_PALETTE(stroke), params->filled, COLOR_FROM_PALETTE(fill));
+
     return SUCCESS();
 }
 
-error_t gfx_pset_command_new(gfx_command_t** out_cmd, pset_stmt_t* params, symbol_entry_t* symbols) {
+error_t gfx_pset_command_new(pset_stmt_t* params, symbol_entry_t* symbols) {
     int32_t x, y, color;
     CHECK_ERR(eval_expression_to_int(&x, &params->x, symbols));
     CHECK_ERR(eval_expression_to_int(&y, &params->y, symbols));
     CHECK_ERR(eval_expression_to_int(&color, &params->color, symbols));
-    gfx_pset_command_t* cmd = arena_alloc(sizeof(gfx_pset_command_t));
-    if (cmd == NULL) {
-        return ERROR_AT_LINE(params->x.line_number, "OUT OF MEMORY");
-    }
-    cmd->type = GFX_PSET;
-    cmd->x = x;
-    cmd->y = y;
-    cmd->color = COLOR_FROM_PALETTE(color);
-    *out_cmd = (gfx_command_t*)cmd;
+
+    PSET(x, y, COLOR_FROM_PALETTE(color));
+
     return SUCCESS();
 }
 
-error_t gfx_tri_command_new(gfx_command_t** out_cmd, tri_stmt_t* params, symbol_entry_t* symbols) {
-    int32_t x1, y1, x2, y2, x3, y3, stroke, fill;
+error_t gfx_tri_command_new(tri_stmt_t* params, symbol_entry_t* symbols) {
+    int32_t x1, y1, x2, y2, x3, y3, stroke, fill = 0;
     CHECK_ERR(eval_expression_to_int(&x1, &params->x1, symbols));
     CHECK_ERR(eval_expression_to_int(&y1, &params->y1, symbols));
     CHECK_ERR(eval_expression_to_int(&x2, &params->x2, symbols));
@@ -230,28 +130,15 @@ error_t gfx_tri_command_new(gfx_command_t** out_cmd, tri_stmt_t* params, symbol_
         CHECK_ERR(eval_expression_to_int(&fill, &params->fill, symbols));
     }
 
-    gfx_tri_command_t* cmd = arena_alloc(sizeof(gfx_tri_command_t));
-    if (cmd == NULL) {
-        return ERROR_AT_LINE(params->x1.line_number, "OUT OF MEMORY");
-    }
-    cmd->type = GFX_TRI;
-    cmd->x1 = x1;
-    cmd->y1 = y1;
-    cmd->x2 = x2;
-    cmd->y2 = y2;
-    cmd->x3 = x3;
-    cmd->y3 = y3;
-    cmd->stroke = COLOR_FROM_PALETTE(stroke);
-    cmd->fill = COLOR_FROM_PALETTE(fill);
-    cmd->filled = params->filled;
-    *out_cmd = (gfx_command_t*)cmd;
+    handle_tri(x1, y1, x2, y2, x3, y3, COLOR_FROM_PALETTE(stroke), params->filled, COLOR_FROM_PALETTE(fill));
+
     return SUCCESS();
 }
 
-error_t gfx_ellipse_command_new(gfx_command_t** out_cmd, ellipse_stmt_t* params, symbol_entry_t* symbols) {
-    int32_t x, y, rx, ry, stroke, fill;
-    CHECK_ERR(eval_expression_to_int(&x, &params->x, symbols));
-    CHECK_ERR(eval_expression_to_int(&y, &params->y, symbols));
+error_t gfx_ellipse_command_new(ellipse_stmt_t* params, symbol_entry_t* symbols) {
+    int32_t cx, cy, rx, ry, stroke, fill = 0;
+    CHECK_ERR(eval_expression_to_int(&cx, &params->x, symbols));
+    CHECK_ERR(eval_expression_to_int(&cy, &params->y, symbols));
     CHECK_ERR(eval_expression_to_int(&rx, &params->rx, symbols));
     CHECK_ERR(eval_expression_to_int(&ry, &params->ry, symbols));
     CHECK_ERR(eval_expression_to_int(&stroke, &params->stroke, symbols));
@@ -259,24 +146,13 @@ error_t gfx_ellipse_command_new(gfx_command_t** out_cmd, ellipse_stmt_t* params,
         CHECK_ERR(eval_expression_to_int(&fill, &params->fill, symbols));
     }
 
-    gfx_ellipse_command_t* cmd = arena_alloc(sizeof(gfx_ellipse_command_t));
-    if (cmd == NULL) {
-        return ERROR_AT_LINE(params->x.line_number, "OUT OF MEMORY");
-    }
-    cmd->type = GFX_ELLIPSE;
-    cmd->x = x;
-    cmd->y = y;
-    cmd->rx = rx;
-    cmd->ry = ry;
-    cmd->stroke = COLOR_FROM_PALETTE(stroke);
-    cmd->fill = COLOR_FROM_PALETTE(fill);
-    cmd->filled = params->filled;
-    *out_cmd = (gfx_command_t*)cmd;
+    handle_ellipse(cx, cy, rx, ry, COLOR_FROM_PALETTE(stroke), params->filled, COLOR_FROM_PALETTE(fill));
+
     return SUCCESS();
 }
 
-error_t gfx_rect_command_new(gfx_command_t** out_cmd, rect_stmt_t* params, symbol_entry_t* symbols) {
-    int32_t x, y, w, h, stroke, fill;
+error_t gfx_rect_command_new(rect_stmt_t* params, symbol_entry_t* symbols) {
+    int32_t x, y, w, h, stroke, fill = 0;
     CHECK_ERR(eval_expression_to_int(&x, &params->x, symbols));
     CHECK_ERR(eval_expression_to_int(&y, &params->y, symbols));
     CHECK_ERR(eval_expression_to_int(&w, &params->width, symbols));
@@ -286,23 +162,12 @@ error_t gfx_rect_command_new(gfx_command_t** out_cmd, rect_stmt_t* params, symbo
         CHECK_ERR(eval_expression_to_int(&fill, &params->fill, symbols));
     }
 
-    gfx_rect_command_t* cmd = arena_alloc(sizeof(gfx_rect_command_t));
-    if (cmd == NULL) {
-        return ERROR_AT_LINE(params->x.line_number, "OUT OF MEMORY");
-    }
-    cmd->type = GFX_RECT;
-    cmd->x = x;
-    cmd->y = y;
-    cmd->width = w;
-    cmd->height = h;
-    cmd->stroke = COLOR_FROM_PALETTE(stroke);
-    cmd->fill = COLOR_FROM_PALETTE(fill);
-    cmd->filled = params->filled;
-    *out_cmd = (gfx_command_t*)cmd;
+    handle_rect(x, y, w, h, COLOR_FROM_PALETTE(stroke), params->filled, COLOR_FROM_PALETTE(fill));
+
     return SUCCESS();
 }
 
-error_t gfx_line_command_new(gfx_command_t** out_cmd, line_stmt_t* params, symbol_entry_t* symbols) {
+error_t gfx_line_command_new(line_stmt_t* params, symbol_entry_t* symbols) {
     int32_t x1, y1, x2, y2, stroke;
     CHECK_ERR(eval_expression_to_int(&x1, &params->x1, symbols));
     CHECK_ERR(eval_expression_to_int(&y1, &params->y1, symbols));
@@ -310,73 +175,36 @@ error_t gfx_line_command_new(gfx_command_t** out_cmd, line_stmt_t* params, symbo
     CHECK_ERR(eval_expression_to_int(&y2, &params->y2, symbols));
     CHECK_ERR(eval_expression_to_int(&stroke, &params->stroke, symbols));
 
-    gfx_line_command_t* cmd = arena_alloc(sizeof(gfx_line_command_t));
-    if (cmd == NULL) {
-        return ERROR_AT_LINE(params->x1.line_number, "OUT OF MEMORY");
-    }
-    cmd->type = GFX_LINE;
-    cmd->x1 = x1;
-    cmd->y1 = y1;
-    cmd->x2 = x2;
-    cmd->y2 = y2;
-    cmd->stroke = COLOR_FROM_PALETTE(stroke);
-    *out_cmd = (gfx_command_t*)cmd;
+    line(x1, y1, x2, y2, COLOR_FROM_PALETTE(stroke));
+
     return SUCCESS();
 }
 
-void gfx_command_list_execute(list_t* commands) {
-    gfx_command_t* cmd;
-    while ((cmd = list_pop_front(commands)) != NULL) {
-        switch (cmd->type) {
-            case GFX_CLEAR:
-                prg32_gfx_clear(((gfx_clear_command_t*)cmd)->color);
-                break;
-            case GFX_TEXT:
-                handle_text((gfx_text_command_t*)cmd);
-                break;
-            case GFX_CIRCLE:
-                handle_circle((gfx_circle_command_t*)cmd);
-                break;
-            case GFX_PSET: {
-                gfx_pset_command_t* pset_cmd = (gfx_pset_command_t*)cmd;
-                prg32_gfx_pixel(pset_cmd->x, pset_cmd->y, pset_cmd->color);
-            } break;
-            case GFX_TRI:
-                handle_tri((gfx_tri_command_t*)cmd);
-                break;
-            case GFX_ELLIPSE:
-                handle_ellipse((gfx_ellipse_command_t*)cmd);
-                break;
-            case GFX_RECT:
-                handle_rect((gfx_rect_command_t*)cmd);
-                break;
-            case GFX_LINE: {
-                gfx_line_command_t* line_cmd = (gfx_line_command_t*)cmd;
-                line(line_cmd->x1, line_cmd->y1, line_cmd->x2, line_cmd->y2, line_cmd->stroke);
-            } break;
-            default:
-                prg32_debug("UNKNOWN gfx command type: %d", cmd->type);
-                break;
-        }
-        arena_free(cmd);
-    }
+static inline const uint16_t *get_tagged_fb_ptr(prg32_indexed_sprite_t *fb_sprite) {
+    return (const uint16_t *)((uintptr_t)fb_sprite | (uintptr_t)1u);
 }
 
-static void handle_text(gfx_text_command_t* cmd) {
-    prg32_gfx_text8(cmd->x, cmd->y, cmd->text, cmd->fg, cmd->bg);
-    arena_free(cmd->text);
+void gfx_flush() {
+    uint32_t start = prg32_ticks_ms();
+    prg32_indexed_sprite_t __attribute__((aligned(4))) fb_sprite = {
+            .pixels = (const uint8_t*)fb,
+            .palette = palette16_rgb565,
+            .width = 320,
+            .height = 200,
+            .frame_count = 1,
+            .palette_count = 16,
+            .bits_per_pixel = 8,
+            .transparent_index = -1 /* No transparent color (all 16 colors opaque) */
+    };
+    prg32_sprite_draw_frame(0, 0, PRG32_GAME_W, PRG32_GAME_H, get_tagged_fb_ptr(&fb_sprite), 0, 666);
+    prg32_debug("GFX commands in %u", prg32_ticks_ms() - start);
 }
 
-static void handle_circle(gfx_circle_command_t* cmd) {
-    int cx = cmd->cx;
-    int cy = cmd->cy;
-    int radius = cmd->radius;
-
-    if (cmd->filled) {
+static void handle_circle(int32_t cx, int32_t cy, int32_t radius, uint16_t stroke, bool filled, uint16_t fill) {
+    if (filled) {
         int x = 0;
         int y = radius;
         int err = 1 - radius;
-        int fill = cmd->fill;
 
         while (x <= y) {
             hline(cx - x, cx + x, cy + y, fill);
@@ -394,20 +222,23 @@ static void handle_circle(gfx_circle_command_t* cmd) {
         }
     }
 
+    if (filled && fill == stroke) {
+        return;
+    }
+
     int x = 0;
     int y = radius;
     int err = 1 - radius;
-    int stroke = cmd->stroke;
     while (x <= y) {
         // 8-way symmetry
-        prg32_gfx_pixel(cx + x, cy + y, stroke);
-        prg32_gfx_pixel(cx - x, cy + y, stroke);
-        prg32_gfx_pixel(cx + x, cy - y, stroke);
-        prg32_gfx_pixel(cx - x, cy - y, stroke);
-        prg32_gfx_pixel(cx + y, cy + x, stroke);
-        prg32_gfx_pixel(cx - y, cy + x, stroke);
-        prg32_gfx_pixel(cx + y, cy - x, stroke);
-        prg32_gfx_pixel(cx - y, cy - x, stroke);
+        PSET(cx + x, cy + y, stroke);
+        PSET(cx - x, cy + y, stroke);
+        PSET(cx + x, cy - y, stroke);
+        PSET(cx - x, cy - y, stroke);
+        PSET(cx + y, cy + x, stroke);
+        PSET(cx - y, cy + x, stroke);
+        PSET(cx + y, cy - x, stroke);
+        PSET(cx - y, cy - x, stroke);
 
         x++;
         if (err < 0) {
@@ -427,7 +258,7 @@ static void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color)
     int32_t err = dx + dy;
 
     while (1) {
-        prg32_gfx_pixel(x0, y0, color);
+        PSET(x0, y0, color);
         if (x0 == x1 && y0 == y1) break;
         int32_t e2 = 2 * err;
         if (e2 >= dy) {
@@ -441,15 +272,9 @@ static void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color)
     }
 }
 
-void handle_tri(gfx_tri_command_t* tri) {
-    int x1 = tri->x1;
-    int y1 = tri->y1;
-    int x2 = tri->x2;
-    int y2 = tri->y2;
-    int x3 = tri->x3;
-    int y3 = tri->y3;
-
-    if (tri->filled) {
+void handle_tri(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t x3, int32_t y3, uint16_t stroke, bool filled,
+                uint16_t fill) {
+    if (filled) {
         /* Sort vertices by Y ascending (y1 <= y2 <= y3) */
         if (y1 > y2) {
             int32_t t = y1;
@@ -485,26 +310,25 @@ void handle_tri(gfx_tri_command_t* tri) {
 
                 int32_t ax = x1 + ((x3 - x1) * (y - y1)) / total_h;
                 int32_t bx = second_half ? x2 + ((x3 - x2) * (y - y2)) / seg_h : x1 + ((x2 - x1) * (y - y1)) / seg_h;
-                hline(ax, bx, y, tri->fill);
+                hline(ax, bx, y, fill);
             }
         }
+        // if (stroke == fill) {
+        //     return;
+        // }
     }
 
-    line(x1, y1, x2, y2, tri->stroke);
-    line(x2, y2, x3, y3, tri->stroke);
-    line(x3, y3, x1, y1, tri->stroke);
+    line(x1, y1, x2, y2, stroke);
+    line(x2, y2, x3, y3, stroke);
+    line(x3, y3, x1, y1, stroke);
 }
 
-static void handle_ellipse(gfx_ellipse_command_t* cmd) {
-    int rx = cmd->rx;
-    int ry = cmd->ry;
+static void handle_ellipse(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t stroke, bool filled,
+                           uint16_t fill) {
     if (rx <= 0 || ry <= 0) return;
 
-    int cx = cmd->x;
-    int cy = cmd->y;
-
-    uint16_t fc = cmd->fill;
-    uint16_t sc = cmd->stroke;
+    uint16_t fc = fill;
+    uint16_t sc = stroke;
 
     int64_t rx2 = (int64_t)rx * rx;
     int64_t ry2 = (int64_t)ry * ry;
@@ -516,14 +340,14 @@ static void handle_ellipse(gfx_ellipse_command_t* cmd) {
     /* Region 1 */
     int64_t p = ry2 - (rx2 * ry) + (rx2 / 4);
     while (px < py) {
-        if (cmd->filled) {
+        if (filled) {
             hline(cx - x, cx + x, cy + y, fc);
             hline(cx - x, cx + x, cy - y, fc);
         }
-        prg32_gfx_pixel(cx + x, cy + y, sc);
-        prg32_gfx_pixel(cx - x, cy + y, sc);
-        prg32_gfx_pixel(cx + x, cy - y, sc);
-        prg32_gfx_pixel(cx - x, cy - y, sc);
+        PSET(cx + x, cy + y, sc);
+        PSET(cx - x, cy + y, sc);
+        PSET(cx + x, cy - y, sc);
+        PSET(cx - x, cy - y, sc);
         x++;
         px += two_ry2;
         if (p < 0) {
@@ -538,14 +362,14 @@ static void handle_ellipse(gfx_ellipse_command_t* cmd) {
     /* Region 2 */
     p = ry2 * ((int64_t)x * x + x) + (ry2 / 4) + rx2 * ((int64_t)(y - 1) * (y - 1)) - rx2 * ry2;
     while (y >= 0) {
-        if (cmd->filled) {
+        if (filled) {
             hline(cx - x, cx + x, cy + y, fc);
             hline(cx - x, cx + x, cy - y, fc);
         }
-        prg32_gfx_pixel(cx + x, cy + y, sc);
-        prg32_gfx_pixel(cx - x, cy + y, sc);
-        prg32_gfx_pixel(cx + x, cy - y, sc);
-        prg32_gfx_pixel(cx - x, cy - y, sc);
+        PSET(cx + x, cy + y, sc);
+        PSET(cx - x, cy + y, sc);
+        PSET(cx + x, cy - y, sc);
+        PSET(cx - x, cy - y, sc);
         y--;
         py -= two_rx2;
         if (p > 0) {
@@ -558,18 +382,22 @@ static void handle_ellipse(gfx_ellipse_command_t* cmd) {
     }
 }
 
-static void handle_rect(gfx_rect_command_t* cmd) {
-    if (cmd->filled) {
-        for (int y = 0; y < cmd->height; y++) {
-            hline(cmd->x, cmd->x + cmd->width, y + cmd->y, cmd->fill);
+static void handle_rect(int32_t x, int32_t y, int32_t width, int32_t height, uint16_t stroke, bool filled,
+                        uint16_t fill) {
+    if (filled) {
+        for (int i = 0; i < height; i++) {
+            hline(x, x + width, y + i, fill);
+        }
+        if (stroke == fill) {
+            return;
         }
     }
 
-    hline(cmd->x, cmd->x + cmd->width, cmd->y, cmd->stroke);
-    hline(cmd->x, cmd->x + cmd->width, cmd->y + cmd->height, cmd->stroke);
+    hline(x, x + width, y, stroke);
+    hline(x, x + width, y + height, stroke);
 
-    vline(cmd->x, cmd->y, cmd->y + cmd->height, cmd->stroke);
-    vline(cmd->x + cmd->width, cmd->y, cmd->y + cmd->height, cmd->stroke);
+    vline(x, y, y + height, stroke);
+    vline(x + width, y, y + height, stroke);
 }
 
 static void hline(int from, int to, int y, uint32_t color) {
@@ -579,7 +407,7 @@ static void hline(int from, int to, int y, uint32_t color) {
         from = tmp;
     }
     for (int x = from; x <= to; x++) {
-        prg32_gfx_pixel(x, y, color);
+        PSET(x, y, color);
     }
 }
 
@@ -590,6 +418,145 @@ static void vline(int x, int from, int to, uint32_t color) {
         from = tmp;
     }
     for (int y = from; y <= to; y++) {
-        prg32_gfx_pixel(x, y, color);
+        PSET(x, y, color);
+    }
+}
+
+static const uint8_t font8x8_ascii[95][8] = {
+        {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},  // 32 ' '
+        {0x18, 0x3C, 0x3C, 0x18, 0x18, 0x00, 0x18, 0x00},  // 33 '!'
+        {0x6C, 0x6C, 0x24, 0x00, 0x00, 0x00, 0x00, 0x00},  // 34 '"'
+        {0x6C, 0x6C, 0xFE, 0x6C, 0xFE, 0x6C, 0x6C, 0x00},  // 35 '#'
+        {0x18, 0x3E, 0x60, 0x3C, 0x06, 0x7C, 0x18, 0x00},  // 36 '$'
+        {0x00, 0xC6, 0xCC, 0x18, 0x30, 0x66, 0xC6, 0x00},  // 37 '%'
+        {0x38, 0x6C, 0x38, 0x76, 0xDC, 0xCC, 0x76, 0x00},  // 38 '&'
+        {0x18, 0x18, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00},  // 39 '''
+        {0x0C, 0x18, 0x30, 0x30, 0x30, 0x18, 0x0C, 0x00},  // 40 '('
+        {0x30, 0x18, 0x0C, 0x0C, 0x0C, 0x18, 0x30, 0x00},  // 41 ')'
+        {0x00, 0x66, 0x3C, 0xFF, 0x3C, 0x66, 0x00, 0x00},  // 42 '*'
+        {0x00, 0x18, 0x18, 0x7E, 0x18, 0x18, 0x00, 0x00},  // 43 '+'
+        {0x00, 0x00, 0x00, 0x00, 0x00, 0x18, 0x18, 0x30},  // 44 ','
+        {0x00, 0x00, 0x00, 0x7E, 0x00, 0x00, 0x00, 0x00},  // 45 '-'
+        {0x00, 0x00, 0x00, 0x00, 0x00, 0x18, 0x18, 0x00},  // 46 '.'
+        {0x06, 0x0C, 0x18, 0x30, 0x60, 0xC0, 0x80, 0x00},  // 47 '/'
+        {0x3C, 0x66, 0x6E, 0x76, 0x66, 0x66, 0x3C, 0x00},  // 48 '0'
+        {0x18, 0x38, 0x18, 0x18, 0x18, 0x18, 0x7E, 0x00},  // 49 '1'
+        {0x3C, 0x66, 0x06, 0x1C, 0x30, 0x66, 0x7E, 0x00},  // 50 '2'
+        {0x3C, 0x66, 0x06, 0x1C, 0x06, 0x66, 0x3C, 0x00},  // 51 '3'
+        {0x0E, 0x1E, 0x36, 0x66, 0x7F, 0x06, 0x0F, 0x00},  // 52 '4'
+        {0x7E, 0x60, 0x7C, 0x06, 0x06, 0x66, 0x3C, 0x00},  // 53 '5'
+        {0x1C, 0x30, 0x60, 0x7C, 0x66, 0x66, 0x3C, 0x00},  // 54 '6'
+        {0x7E, 0x66, 0x06, 0x0C, 0x18, 0x18, 0x18, 0x00},  // 55 '7'
+        {0x3C, 0x66, 0x66, 0x3C, 0x66, 0x66, 0x3C, 0x00},  // 56 '8'
+        {0x3C, 0x66, 0x66, 0x3E, 0x06, 0x0C, 0x38, 0x00},  // 57 '9'
+        {0x00, 0x18, 0x18, 0x00, 0x00, 0x18, 0x18, 0x00},  // 58 ':'
+        {0x00, 0x18, 0x18, 0x00, 0x00, 0x18, 0x18, 0x30},  // 59 ';'
+        {0x0C, 0x18, 0x30, 0x60, 0x30, 0x18, 0x0C, 0x00},  // 60 '<'
+        {0x00, 0x00, 0x7E, 0x00, 0x00, 0x7E, 0x00, 0x00},  // 61 '='
+        {0x30, 0x18, 0x0C, 0x06, 0x0C, 0x18, 0x30, 0x00},  // 62 '>'
+        {0x3C, 0x66, 0x06, 0x0C, 0x18, 0x00, 0x18, 0x00},  // 63 '?'
+        {0x3C, 0x66, 0x6E, 0x6A, 0x6E, 0x60, 0x3C, 0x00},  // 64 '@'
+        {0x18, 0x3C, 0x66, 0x66, 0x7E, 0x66, 0x66, 0x00},  // 65 'A'
+        {0x7C, 0x66, 0x66, 0x7C, 0x66, 0x66, 0x7C, 0x00},  // 66 'B'
+        {0x3C, 0x66, 0x60, 0x60, 0x60, 0x66, 0x3C, 0x00},  // 67 'C'
+        {0x78, 0x6C, 0x66, 0x66, 0x66, 0x6C, 0x78, 0x00},  // 68 'D'
+        {0x7E, 0x62, 0x68, 0x78, 0x68, 0x62, 0x7E, 0x00},  // 69 'E'
+        {0x7E, 0x62, 0x68, 0x78, 0x68, 0x60, 0xF0, 0x00},  // 70 'F'
+        {0x3C, 0x66, 0x60, 0x60, 0x6E, 0x66, 0x3E, 0x00},  // 71 'G'
+        {0x66, 0x66, 0x66, 0x7E, 0x66, 0x66, 0x66, 0x00},  // 72 'H'
+        {0x3C, 0x18, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00},  // 73 'I'
+        {0x1E, 0x0C, 0x0C, 0x0C, 0xCC, 0xCC, 0x78, 0x00},  // 74 'J'
+        {0xE6, 0x66, 0x6C, 0x78, 0x6C, 0x66, 0xE6, 0x00},  // 75 'K'
+        {0xF0, 0x60, 0x60, 0x60, 0x62, 0x66, 0x7E, 0x00},  // 76 'L'
+        {0xC6, 0xEE, 0xFE, 0xFE, 0xD6, 0xC6, 0xC6, 0x00},  // 77 'M'
+        {0xC6, 0xE6, 0xF6, 0xDE, 0xCE, 0xC6, 0xC6, 0x00},  // 78 'N'
+        {0x38, 0x6C, 0xC6, 0xC6, 0xC6, 0x6C, 0x38, 0x00},  // 79 'O'
+        {0x7C, 0x66, 0x66, 0x7C, 0x60, 0x60, 0xF0, 0x00},  // 80 'P'
+        {0x3C, 0x66, 0x66, 0x66, 0x6E, 0x3C, 0x06, 0x00},  // 81 'Q'
+        {0x7C, 0x66, 0x66, 0x7C, 0x6C, 0x66, 0xE6, 0x00},  // 82 'R'
+        {0x3C, 0x66, 0x60, 0x3C, 0x06, 0x66, 0x3C, 0x00},  // 83 'S'
+        {0x7E, 0x5A, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00},  // 84 'T'
+        {0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x00},  // 85 'U'
+        {0x66, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x18, 0x00},  // 86 'V'
+        {0xC6, 0xC6, 0xC6, 0xD6, 0xFE, 0xEE, 0xC6, 0x00},  // 87 'W'
+        {0xC6, 0x6C, 0x38, 0x38, 0x6C, 0xC6, 0xC6, 0x00},  // 88 'X'
+        {0x66, 0x66, 0x66, 0x3C, 0x18, 0x18, 0x3C, 0x00},  // 89 'Y'
+        {0xFE, 0xC6, 0x8C, 0x18, 0x32, 0x66, 0xFE, 0x00},  // 90 'Z'
+        {0x3C, 0x30, 0x30, 0x30, 0x30, 0x30, 0x3C, 0x00},  // 91 '['
+        {0xC0, 0x60, 0x30, 0x18, 0x0C, 0x06, 0x02, 0x00},  // 92 '\'
+        {0x3C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x3C, 0x00},  // 93 ']'
+        {0x10, 0x38, 0x6C, 0xC6, 0x00, 0x00, 0x00, 0x00},  // 94 '^'
+        {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF},  // 95 '_'
+        {0x30, 0x18, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x00},  // 96 '`'
+        {0x00, 0x00, 0x3C, 0x06, 0x3E, 0x66, 0x3E, 0x00},  // 97 'a'
+        {0xE0, 0x60, 0x7C, 0x66, 0x66, 0x66, 0x7C, 0x00},  // 98 'b'
+        {0x00, 0x00, 0x3C, 0x66, 0x60, 0x66, 0x3C, 0x00},  // 99 'c'
+        {0x0E, 0x06, 0x3E, 0x66, 0x66, 0x66, 0x3E, 0x00},  // 100 'd'
+        {0x00, 0x00, 0x3C, 0x66, 0x7E, 0x60, 0x3C, 0x00},  // 101 'e'
+        {0x1C, 0x36, 0x30, 0x78, 0x30, 0x30, 0x78, 0x00},  // 102 'f'
+        {0x00, 0x00, 0x3E, 0x66, 0x66, 0x3E, 0x06, 0x3C},  // 103 'g'
+        {0xE0, 0x60, 0x6C, 0x76, 0x66, 0x66, 0xE6, 0x00},  // 104 'h'
+        {0x18, 0x00, 0x38, 0x18, 0x18, 0x18, 0x3C, 0x00},  // 105 'i'
+        {0x06, 0x00, 0x0E, 0x06, 0x06, 0x66, 0x66, 0x3C},  // 106 'j'
+        {0xE0, 0x60, 0x66, 0x6C, 0x78, 0x6C, 0xE6, 0x00},  // 107 'k'
+        {0x38, 0x18, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00},  // 108 'l'
+        {0x00, 0x00, 0xCC, 0xFE, 0xFE, 0xD6, 0xC6, 0x00},  // 109 'm'
+        {0x00, 0x00, 0xDC, 0x66, 0x66, 0x66, 0x66, 0x00},  // 110 'n'
+        {0x00, 0x00, 0x3C, 0x66, 0x66, 0x66, 0x3C, 0x00},  // 111 'o'
+        {0x00, 0x00, 0xDC, 0x66, 0x66, 0x7C, 0x60, 0xF0},  // 112 'p'
+        {0x00, 0x00, 0x3E, 0x66, 0x66, 0x3E, 0x06, 0x0F},  // 113 'q'
+        {0x00, 0x00, 0xDC, 0x76, 0x66, 0x60, 0xF0, 0x00},  // 114 'r'
+        {0x00, 0x00, 0x3E, 0x60, 0x3C, 0x06, 0x7C, 0x00},  // 115 's'
+        {0x10, 0x30, 0x7C, 0x30, 0x30, 0x34, 0x18, 0x00},  // 116 't'
+        {0x00, 0x00, 0x66, 0x66, 0x66, 0x66, 0x3E, 0x00},  // 117 'u'
+        {0x00, 0x00, 0x66, 0x66, 0x66, 0x3C, 0x18, 0x00},  // 118 'v'
+        {0x00, 0x00, 0xC6, 0xD6, 0xFE, 0xFE, 0x6C, 0x00},  // 119 'w'
+        {0x00, 0x00, 0xC6, 0x6C, 0x38, 0x6C, 0xC6, 0x00},  // 120 'x'
+        {0x00, 0x00, 0x66, 0x66, 0x66, 0x3E, 0x06, 0x3C},  // 121 'y'
+        {0x00, 0x00, 0x7E, 0x4C, 0x18, 0x32, 0x7E, 0x00},  // 122 'z'
+        {0x0E, 0x18, 0x18, 0x70, 0x18, 0x18, 0x0E, 0x00},  // 123 '{'
+        {0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x00},  // 124 '|'
+        {0x70, 0x18, 0x18, 0x0E, 0x18, 0x18, 0x70, 0x00},  // 125 '}'
+        {0x76, 0xDC, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}   // 126 '~'
+};
+
+static void text8(int x, int y, const char* s, uint16_t fg, uint16_t bg) {
+    if (!s) return;
+
+    int cx = x;
+    int cy = y;
+    bool transparent_bg = (fg == bg);
+
+    for (const char* p = s; *p != '\0'; p++) {
+        unsigned char c = (unsigned char)*p;
+
+        if (c == '\n') {
+            cx = x;
+            cy += 8;
+            continue;
+        }
+        if (c == '\r') {
+            cx = x;
+            continue;
+        }
+
+        // Fall back to '?' for non-printable / out-of-range characters
+        if (c < 32 || c > 126) {
+            c = '?';
+        }
+
+        const uint8_t* glyph = font8x8_ascii[c - 32];
+        for (int row = 0; row < 8; row++) {
+            uint8_t bits = glyph[row];
+            for (int col = 0; col < 8; col++) {
+                if (bits & (0x80 >> col)) {
+                    PSET(cx + col, cy + row, fg);
+                } else if (!transparent_bg) {
+                    PSET(cx + col, cy + row, bg);
+                }
+            }
+        }
+
+        cx += 8;
     }
 }

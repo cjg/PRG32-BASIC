@@ -50,13 +50,17 @@ static volatile uint32_t* s_guard_words = NULL;
 // static `BASIC_ARENA_SIZE` AST allocation arena residing strictly in .bss
 static uint8_t* ast_arena;
 static EM* em = NULL;
+static uint16_t* fb;
 
 #define PRG32_BULK_TOTAL_SIZE (4 * 1024 * 1024)
 
 #define PRG32_GUARD_OFFSET (0)
 #define PRG32_GUARD_SIZE (4 * 1024)
 
-#define PRG32_ARENA_OFFSET (PRG32_GUARD_OFFSET + PRG32_GUARD_SIZE)
+#define PRG32_FRAMEBUFFER_OFFSET (PRG32_GUARD_OFFSET + PRG32_GUARD_SIZE)
+#define PRG32_FRAMEBUFFER_SIZE (PRG32_GAME_W * PRG32_GAME_H * sizeof(uint16_t))
+
+#define PRG32_ARENA_OFFSET (PRG32_FRAMEBUFFER_OFFSET + PRG32_FRAMEBUFFER_SIZE)
 #define PRG32_ARENA_SIZE (PRG32_BULK_TOTAL_SIZE - PRG32_ARENA_OFFSET)
 
 void mem_init() {
@@ -70,6 +74,8 @@ void mem_init() {
     base = (uint8_t*)P4_PSRAM_WINDOW_BASE;
 #endif
 
+    fb = (uint16_t*)(base + PRG32_FRAMEBUFFER_OFFSET);
+
     s_guard_words = (uint32_t*)(base + PRG32_GUARD_OFFSET);
     ast_arena = base + PRG32_ARENA_OFFSET;
 
@@ -77,6 +83,8 @@ void mem_init() {
         s_guard_words[i] = GUARD_MAGIC;
     }
 }
+
+uint16_t* mem_get_fb() { return fb; }
 
 bool mem_check_guard(void) {
     if (!s_guard_words) return false;

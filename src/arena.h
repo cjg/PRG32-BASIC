@@ -44,6 +44,7 @@ void arena_info(uint32_t* used);
 char* arena_strdup(const char* s);
 
 void mem_init();
+uint16_t* mem_get_fb();
 bool mem_check_guard();
 
 #endif  // PRG32_BASIC_ARENA_H
