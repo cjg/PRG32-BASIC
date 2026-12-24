@@ -27,6 +27,7 @@ void basic_init() {
     prg32_band_set_colors(1, COL_BAND_FG, COL_BAND_BG);
     prg32_band_set_mode(0, PRG32_BAND_MODE_GAME);
     prg32_band_set_mode(1, PRG32_BAND_MODE_DEBUG);
+    prg32_band_set_text(0, "PRG32-BASIC");
     console_clear();
 }
 

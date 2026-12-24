@@ -22,6 +22,7 @@
 #include <unistd.h>
 
 #include "constants.h"
+#include "gfx.h"
 #include "rpa_queue.h"
 
 rpa_queue_t* key_queue;
@@ -130,11 +131,11 @@ void libprg32_draw() {
     if (!g_headless_mode) {
         // top band
         rect(0, 0, FB_W, BAND_H, top_band_bg);
-        // text8(6, 6, top_band_text, top_band_fg, top_band_bg);
+        gfx_direct_text8(fb, FB_W, FB_H, 6, 6, top_band_text, top_band_fg, top_band_bg);
 
         // bottom band
         rect(0, BOTTOM_BAND_Y, FB_W, BAND_H, bottom_band_bg);
-        // text8(6, BOTTOM_BAND_Y + 6, bottom_band_text, bottom_band_fg, bottom_band_bg);
+        gfx_direct_text8(fb, FB_W, FB_H,6, BOTTOM_BAND_Y + 6, bottom_band_text, bottom_band_fg, bottom_band_bg);
 
         SDL_UpdateTexture(tex, NULL, fb, FB_W * sizeof(uint16_t));
         SDL_RenderClear(ren);
@@ -156,8 +157,6 @@ static void rect(int x, int y, int w, int h, uint16_t color) {
         }
     }
 }
-
-
 
 uint32_t prg32_ticks_ms() {
     struct timespec ts;
@@ -203,6 +202,10 @@ int prg32_sd_open(const char* name, uint32_t mode) {
         *ptr = 'w';
         ptr++;
     }
+    if (fopen_mode[0] == 0) {
+        fopen_mode[0] = 'r';
+    }
+    prg32_debug("OPEN '%s' mode '%s' (%x)", name, fopen_mode, mode);
     open_files[fd] = fopen(name, fopen_mode);
     if (open_files[fd] == NULL) {
         return PRG32_SD_ERR_NOT_FOUND;
@@ -292,12 +295,9 @@ void prg32_sprite_draw_frame(int x, int y, int w, int h, const uint16_t* frames,
 }
 
 void prg32_gfx_text8(int x, int y, const char* s, uint16_t fg, uint16_t bg) {
-    (void)x;
-    (void)y;
-    (void)s;
-    (void)fg;
-    (void)bg;
-} //text8(x, y + VIEW_Y, s, fg, bg); }
+    gfx_text8(x, y, s, fg, bg);
+    gfx_flush();
+}
 
 void prg32_gfx_pixel(int x, int y, uint16_t color) { set_pixel(x, y + VIEW_Y, color); }
 

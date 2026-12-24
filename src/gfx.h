@@ -10,6 +10,12 @@
 #include "error.h"
 #include "symbol_table.h"
 
+#ifdef PRG32_HOST_SIM
+#define FB_TYPE uint16_t
+#else
+#define FB_TYPE uint8_t
+#endif
+
 void gfx_init();
 error_t gfx_clear_command_new(cls_stmt_t* params, symbol_entry_t* symbols);
 error_t gfx_text_command_new(text_stmt_t* params, symbol_entry_t* symbols);
@@ -21,3 +27,5 @@ error_t gfx_rect_command_new(rect_stmt_t* params, symbol_entry_t* symbols);
 error_t gfx_line_command_new(line_stmt_t* params, symbol_entry_t* symbols);
 error_t gfx_arc(arc_stmt_t* params, symbol_entry_t* symbols);
 void gfx_flush();
+void gfx_direct_text8(FB_TYPE *dest, uint32_t dest_width, uint32_t dest_height, int x, int y, const char* s, uint16_t fg, uint16_t bg);
+void gfx_text8(int x, int y, const char* s, uint16_t fg, uint16_t bg);

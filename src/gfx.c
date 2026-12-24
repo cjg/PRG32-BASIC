@@ -37,10 +37,8 @@ static const uint16_t palette16_rgb565[16] = {
 
 #ifdef PRG32_HOST_SIM
 #define COLOR_FROM_PALETTE(c) (((c) >= 0 && (c) < 16) ? palette16_rgb565[(c)] : (c))
-#define FB_TYPE uint16_t
 #else
 #define COLOR_FROM_PALETTE(c) (c)
-#define FB_TYPE uint8_t
 static inline const uint16_t* get_tagged_fb_ptr(prg32_indexed_sprite_t* fb_sprite) {
     return (const uint16_t*)((uintptr_t)fb_sprite | (uintptr_t)1u);
 }
@@ -58,7 +56,6 @@ static void handle_rect(int32_t x, int32_t y, int32_t width, int32_t height, uin
 static void hline(int from, int to, int y, uint32_t color);
 static void vline(int x, int from, int to, uint32_t color);
 static void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color);
-static void text8(int x, int y, const char* s, uint16_t fg, uint16_t bg);
 static void arc(int32_t cx, int32_t cy, int32_t r, int32_t a1, int32_t a2, uint16_t stroke, uint16_t fill, bool filled);
 
 #define PSET(x, y, c) \
@@ -95,7 +92,8 @@ error_t gfx_text_command_new(text_stmt_t* params, symbol_entry_t* symbols) {
         return ERROR_AT_LINE(params->text.line_number, "INVALID TYPE");
     }
 
-    text8(x, y, text.data.str_val, COLOR_FROM_PALETTE(color), COLOR_FROM_PALETTE(background));
+    gfx_direct_text8(fb, PRG32_GAME_W, PRG32_GAME_H, x, y, text.data.str_val, COLOR_FROM_PALETTE(color),
+                     COLOR_FROM_PALETTE(background));
 
     arena_free(text.data.str_val);
 
@@ -544,7 +542,19 @@ static const uint8_t font8x8_ascii[95][8] = {
         {0x76, 0xDC, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}   // 126 '~'
 };
 
-static void text8(int x, int y, const char* s, uint16_t fg, uint16_t bg) {
+void gfx_text8(int x, int y, const char* s, uint16_t fg, uint16_t bg) {
+    int32_t foreground = fg;
+    int32_t background = bg;
+    gfx_direct_text8(fb, PRG32_GAME_W, PRG32_GAME_H, x, y, s, COLOR_FROM_PALETTE(foreground), COLOR_FROM_PALETTE(background));
+}
+
+void gfx_direct_text8(FB_TYPE* dest, uint32_t dest_width, uint32_t dest_height, int x, int y, const char* s,
+                      uint16_t fg, uint16_t bg) {
+#undef PSET
+#define PSET(x, y, c)                                                                    \
+    (((x) >= 0 && (uint32_t)(x) < dest_width && (y) >= 0 && (uint32_t)(y) < dest_height) \
+             ? dest[(y) * dest_width + (x)] = (c)                                        \
+             : (void)c)
     if (!s) return;
 
     int cx = x;
@@ -585,8 +595,8 @@ static void text8(int x, int y, const char* s, uint16_t fg, uint16_t bg) {
     }
 }
 
-static void arc(int32_t cx, int32_t cy, int32_t r, int32_t a1, int32_t a2,
-                uint16_t stroke, uint16_t fill, bool filled) {
+static void arc(int32_t cx, int32_t cy, int32_t r, int32_t a1, int32_t a2, uint16_t stroke, uint16_t fill,
+                bool filled) {
     if (r <= 0) return;
 
     if (a2 < a1) {
@@ -600,7 +610,7 @@ static void arc(int32_t cx, int32_t cy, int32_t r, int32_t a1, int32_t a2,
         a2 = a1 + 360;
     }
 
-    int32_t step = 1; // (r > 40) ? 1 : (r > 15 ? 2 : 4);
+    int32_t step = 1;  // (r > 40) ? 1 : (r > 15 ? 2 : 4);
 #define DEG2RAD (3.14159265f / 180.0f)
 
     int32_t sx = cx + (int32_t)(r * p4_cosf(a1 * DEG2RAD));

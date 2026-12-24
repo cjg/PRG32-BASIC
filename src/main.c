@@ -33,11 +33,9 @@ int main(int argc, char** argv) {
     basic_init();
 
     if (non_flag_count == 0) {
-        shell_t shell;
-        shell_init(&shell, exit);
         for (;;) {
-            shell_update(&shell);
-            shell_draw(&shell);
+            basic_update();
+            basic_draw();
             libprg32_draw();
         }
     }

@@ -361,24 +361,39 @@ WHILE keep_running
   leg1 = SIN(gphase) * 3
   leg2 = COS(gphase) * 3
 
-  ' stretc legs outward while jumping
   IF leap > 2 THEN
-    leg1 = rdir * 4
-    leg2 = rdir * 4
+    ' Airborne leaping pose: hind legs trail backward, front knees tuck forward!
+    ' Far-side bent legs (color 8)
+    LINE rx - (rdir * 4), ry + 2, rx - (rdir * 8), ry + 4, 8
+    LINE rx - (rdir * 8), ry + 4, rx - (rdir * 11), ry + 6, 8
+    LINE rx + (rdir * 4), ry + 2, rx + (rdir * 8), ry + 3, 8
+    LINE rx + (rdir * 8), ry + 3, rx + (rdir * 6), ry + 6, 8
+
+    ' Body and tail
+    ELLIPSE rx, ry, 7, 3, 6, 6
+    PSET rx - (rdir * 8), ry - 2, 15
+    PSET rx - (rdir * 7), ry - 2, 7
+
+    ' Near-side bent legs (color 6)
+    LINE rx - (rdir * 5), ry + 2, rx - (rdir * 9), ry + 5, 6
+    LINE rx - (rdir * 9), ry + 5, rx - (rdir * 12), ry + 7, 6
+    LINE rx + (rdir * 3), ry + 2, rx + (rdir * 8), ry + 4, 6
+    LINE rx + (rdir * 8), ry + 4, rx + (rdir * 6), ry + 7, 6
+  ELSE
+    ' Ground galloping pose
+    ' Far-side legs (color 8)
+    LINE rx - (rdir * 4), ry + 2, rx - (rdir * 4) - leg2, ry + 7, 8
+    LINE rx + (rdir * 4), ry + 2, rx + (rdir * 4) + leg1, ry + 7, 8
+
+    ' Body and tail
+    ELLIPSE rx, ry, 7, 3, 6, 6
+    PSET rx - (rdir * 8), ry - 2, 15
+    PSET rx - (rdir * 7), ry - 2, 7
+
+    ' Near-side legs (color 6)
+    LINE rx - (rdir * 5), ry + 2, rx - (rdir * 5) + leg1, ry + 7, 6
+    LINE rx + (rdir * 3), ry + 2, rx + (rdir * 3) - leg2, ry + 7, 6
   END IF
-
-  ' moving legs back
-  LINE rx - (rdir * 4), ry + 2, rx - (rdir * 4) - leg2, ry + 7, 8
-  LINE rx + (rdir * 4), ry + 2, rx + (rdir * 4) + leg1, ry + 7, 8
-
-  ' body and tail
-  ELLIPSE rx, ry, 7, 3, 6, 6
-  PSET rx - (rdir * 8), ry - 2, 15
-  PSET rx - (rdir * 7), ry - 2, 7
-
-  ' miving legs front
-  LINE rx - (rdir * 5), ry + 2, rx - (rdir * 5) + leg1, ry + 7, 6
-  LINE rx + (rdir * 3), ry + 2, rx + (rdir * 3) - leg2, ry + 7, 6
 
   ' neck with red winter collar
   TRI rx + (rdir * 4), ry - 1, rx + (rdir * 7), ry - 6, rx + (rdir * 8), ry, 6, 6
@@ -459,8 +474,11 @@ WHILE keep_running
     lx = lx + 6
   WEND
 
+  time_taken = TICKS() - start
+  WHILE time_taken < 80
+      time_taken = TICKS() - start
+  WEND
   IF display_fps THEN
-    time_taken = TICKS() - start
     TEXT 10, 190, "Time taken: " + STR(time_taken) + " FPS: " + STR(1000/time_taken), 0, 15
   END IF
 
