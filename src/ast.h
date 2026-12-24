@@ -69,7 +69,7 @@ typedef struct expr_node {
             struct expr_node* expr;
         } unary;
         struct {
-            const char* fn_name;
+            int fn_id;
             struct expr_node* args;
             uint8_t arg_count;
         } call;

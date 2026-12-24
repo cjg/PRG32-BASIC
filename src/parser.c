@@ -15,6 +15,7 @@
 #include "arena.h"
 #include "ast.h"
 #include "basic_rt.h"
+#include "builtin.h"
 #include "error.h"
 #include "fp.h"
 #include "lexer.h"
@@ -256,9 +257,16 @@ static error_t parse_call(parser_ctx_t* parser, expr_node_t* call, token_t ident
     memset(fn, 0, ident.length + 1);
     memcpy(fn, ident.start, ident.length);
 
+    enum builtin_fn_id id;
+    if (!builtin_function_id(&id, fn)) {
+        return ERROR(&ident, "FUNCTION NOT FOUND");
+    }
+
+    arena_free(fn);
+
     call->type = EXPR_CALL;
     call->line_number = ident.line_number;
-    call->data.call.fn_name = fn;
+    call->data.call.fn_id = id;
     call->data.call.arg_count = 0;
     call->data.call.args = NULL;
 

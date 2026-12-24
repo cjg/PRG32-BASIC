@@ -30,8 +30,12 @@ void basic_init() {
     console_clear();
 }
 
+static uint32_t draw_completed_at = 0;
+static uint32_t update_completed_at = 0;
+
 void basic_update() {
     static uint32_t latest_report = 0;
+    uint32_t start = prg32_ticks_ms();
     uint32_t available = 0;
     arena_info(&available);
     char log[41] = "MEM FREE ";
@@ -46,6 +50,13 @@ void basic_update() {
         latest_report = now;
     }
     shell_update(&shell);
+    update_completed_at = prg32_ticks_ms();
+    prg32_debug("update() completed in %u, delay from draw: %u", update_completed_at - start, start - draw_completed_at);
 }
 
-void basic_draw() { shell_draw(&shell); }
+void basic_draw() { 
+    uint32_t start = prg32_ticks_ms();
+    shell_draw(&shell); 
+    draw_completed_at = prg32_ticks_ms();
+    prg32_debug("draw() completed in %u, delay from update: %u", draw_completed_at - start, start - update_completed_at);
+}

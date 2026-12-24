@@ -1,4 +1,4 @@
-' PRG32-BASIC WINTER VILLAGE DIORAMA
+' PRG32-BASIC WINTER VILLAGE
 
 ' Moving particles
 NUM_STARS = 35
@@ -29,10 +29,10 @@ WHILE i < NUM_SMOKE
   smage(i) = INT(RND() * 64)
   smphase(i) = INT(RND() * 180)
   IF i < 8 THEN
-    smx(i) = 62
-    smy(i) = 92 - INT(smage(i) / 2)
+    smx(i) = 92
+    smy(i) = 88 - INT(smage(i) / 2)
   ELSE
-    smx(i) = 210
+    smx(i) = 213
     smy(i) = 114 - INT(smage(i) / 2)
   END IF
   i = i + 1
@@ -46,11 +46,30 @@ WHILE i < NUM_SNOW
   i = i + 1
 WEND
 
+' Reindeer state (runs back and forth across the foreground snow)
+rx = 110
+rdir = 1
+
 frame = 0
 
+keep_running = 1
+display_fps = 0
+
 ' main animation loop
-WHILE 1
+WHILE keep_running
+  start = TICKS()
   frame = frame + 1
+
+  ' update reindeer position & direction
+  rx = rx + (rdir * 2)
+  IF rx > 294 THEN
+    rx = 294
+    rdir = -1
+  END IF
+  IF rx < 26 THEN
+    rx = 26
+    rdir = 1
+  END IF
 
   ' update particles
   i = 0
@@ -72,7 +91,7 @@ WHILE 1
         smx(i) = 92
         smy(i) = 88
       ELSE
-        smx(i) = 215
+        smx(i) = 213
         smy(i) = 114
       END IF
     END IF
@@ -106,8 +125,8 @@ WHILE 1
   ' shooting star for 12 frames every 180
   ss = frame MOD 180
   IF ss < 12 THEN
-    sx1 = 235 + (ss * 4)
-    sy1 = 36 + (ss * 2)
+    sx1 = 215 + (ss * 4)
+    sy1 = 16 + (ss * 2)
     LINE sx1, sy1, sx1 - 10, sy1 - 5, 7
     LINE sx1, sy1, sx1 - 5, sy1 - 2, 15
     PSET sx1, sy1, 14
@@ -118,11 +137,13 @@ WHILE 1
   CIRCLE 274, 24, 8, 1, 1
 
   ' mountains
-  TRI 95, 72, 35, 134, 155, 134, 8, 8
-  TRI 95, 72, 75, 93, 115, 93, 15, 15
+  ' asymmetric alpine mountain range (3 varied peaks + shaded ridges)
+  ' simple asymmetric mountains (one tall left peak, one smaller right peak)
+  TRI 88, 64, 24, 134, 152, 134, 8, 8
+  TRI 88, 64, 66, 88, 110, 88, 15, 15
 
-  TRI 215, 78, 160, 134, 270, 134, 8, 8
-  TRI 215, 78, 197, 96, 233, 96, 15, 15
+  TRI 228, 86, 174, 134, 282, 134, 8, 8
+  TRI 228, 86, 212, 100, 244, 100, 15, 15
 
   ' snow hills
   ELLIPSE 70, 148, 120, 26, 7, 15
@@ -145,26 +166,43 @@ WHILE 1
   LINE 37, 143, 32, 137, 15
 
   ' stream, mill race and stepping stones
-  TRI 154, 132, 146, 132, 136, 200, 9, 9
-  TRI 154, 132, 136, 200, 174, 200, 9, 9
-  TRI 148, 146, 114, 161, 144, 166, 9, 9
-  TRI 114, 161, 114, 167, 144, 166, 9, 9
-  ELLIPSE 218, 185, 22, 7, 3, 11
+  ' Main narrow mountain stream
+  TRI 154, 132, 149, 128, 135, 200, 9, 9
+  TRI 153, 128, 136, 200, 174, 200, 9, 9
+  ' Mill race channel placed just BELOW the bridge (y=161..167) so bridge piers sit on solid snow!
+  TRI 144, 160, 114, 161, 142, 167, 9, 9
+  TRI 114, 161, 114, 167, 142, 167, 9, 9
+  ELLIPSE 218, 182, 22, 6, 3, 11
 
+  ' wtepping stones
   ELLIPSE 246, 160, 4, 1, 8, 7
-  ELLIPSE 234, 163, 4, 1, 8, 7
-  ELLIPSE 220, 164, 4, 1, 8, 7
-  ELLIPSE 206, 162, 4, 1, 8, 7
-  ELLIPSE 193, 160, 4, 1, 8, 7
+  ELLIPSE 234, 162, 4, 1, 8, 7
+  ELLIPSE 220, 163, 4, 1, 8, 7
+  ELLIPSE 206, 161, 4, 1, 8, 7
+  ELLIPSE 193, 159, 4, 1, 8, 7
+  ELLIPSE 181, 157, 4, 1, 8, 7
+
+  ' distant pines in the middle
+  RECT 142, 130, 2, 4, 6, 6
+  TRI 143, 116, 137, 130, 149, 130, 2, 2
+  TRI 143, 116, 140, 121, 146, 121, 15, 15
+
+  RECT 156, 129, 3, 5, 6, 6
+  TRI 157, 111, 149, 129, 165, 129, 2, 2
+  TRI 157, 111, 153, 118, 161, 118, 15, 15
+
+  RECT 167, 131, 2, 4, 6, 6
+  TRI 168, 117, 162, 131, 174, 131, 2, 2
+  TRI 168, 117, 165, 122, 171, 122, 15, 15
 
   ' bridge and sign post
-  RECT 132, 154, 44, 7, 8, 7
-  CIRCLE 154, 161, 8, 9, 9
-  ARC 154, 162, 9, 10, 170, 8
-  LINE 132, 150, 176, 150, 6
-  LINE 136, 150, 136, 154, 6
-  LINE 154, 150, 154, 154, 6
-  LINE 172, 150, 172, 154, 6
+  RECT 128, 140, 50, 7, 8, 7
+  CIRCLE 151, 150, 9, 9, 9
+  ARC 151, 150, 10, 11, 170, 8
+  LINE 128, 135, 178, 135, 6
+  LINE 132, 139, 132, 135, 6
+  LINE 153, 139, 153, 135, 6
+  LINE 174, 139, 174, 135, 6
 
   LINE 191, 145, 191, 157, 6
   RECT 187, 146, 9, 3, 6, 15
@@ -191,7 +229,7 @@ WHILE 1
   wc3 = 14
   IF INT((frame + 41) / 13) MOD 6 = 0 THEN wc3 = 12
 
-  ' left buildind: two story mill house
+  ' left building: two story mill house
   RECT 90, 90, 6, 18, 7, 4
   RECT 52, 132, 66, 24, 8, 7
   RECT 56, 118, 58, 15, 8, 6
@@ -241,21 +279,17 @@ WHILE 1
 
   ' village well
   wellx = 84
-  welly = 182
-  ' Stone well base & dark water rim
+  welly = 179
   RECT wellx - 9, welly, 18, 8, 8, 7
   ELLIPSE wellx, welly, 9, 2, 8, 0
   LINE wellx - 9, welly + 4, wellx + 9, welly + 4, 8
   LINE wellx - 3, welly, wellx - 3, welly + 4, 8
   LINE wellx + 4, welly + 4, wellx + 4, welly + 8, 8
-  ' Wooden roof posts & crossbeam
   LINE wellx - 7, welly - 11, wellx - 7, welly, 6
   LINE wellx + 7, welly - 11, wellx + 7, welly, 6
   LINE wellx - 7, welly - 9, wellx + 7, welly - 9, 6
-  ' Rope & small wooden bucket
   LINE wellx, welly - 9, wellx, welly - 4, 7
   RECT wellx - 2, welly - 4, 4, 3, 6, 6
-  ' Pitched well roof with snow trim
   TRI wellx, welly - 18, wellx - 11, welly - 11, wellx + 11, welly - 11, 15, 6
   LINE wellx, welly - 18, wellx - 11, welly - 11, 15
   LINE wellx, welly - 18, wellx + 11, welly - 11, 15
@@ -280,18 +314,89 @@ WHILE 1
 
   ' snowman
   sx = 258
-  CIRCLE sx, 182, 7, 7, 15
-  CIRCLE sx, 172, 5, 7, 15
-  CIRCLE sx, 164, 4, 7, 15
-  RECT sx - 4, 167, 8, 2, 4, 4
-  LINE sx + 2, 168, sx + 4, 173, 4
-  PSET sx - 2, 163, 0
-  PSET sx + 1, 163, 0
-  LINE sx - 1, 165, sx - 5, 165, 12
+  CIRCLE sx, 179, 7, 7, 15
+  CIRCLE sx, 169, 5, 7, 15
+  CIRCLE sx, 161, 4, 7, 15
+  RECT sx - 4, 164, 8, 2, 4, 4
+  LINE sx + 2, 165, sx + 4, 170, 4
+  PSET sx - 2, 160, 0
+  PSET sx + 1, 160, 0
+  LINE sx - 1, 162, sx - 5, 162, 12
+  PSET sx, 168, 0
   PSET sx, 171, 0
-  PSET sx, 174, 0
-  LINE sx - 5, 171, sx - 11, 167, 6
-  LINE sx + 5, 171, sx + 11, 167, 6
+  LINE sx - 5, 168, sx - 11, 164, 6
+  LINE sx + 5, 168, sx + 11, 164, 6
+
+  ' far-right alpine pine tree & leaning wooden sled (x = 282..314)
+  ' Snow-dusted pine tree framing the right hillside (x=298)
+  RECT 296, 148, 4, 8, 6, 6
+  TRI 298, 130, 284, 148, 312, 148, 2, 2
+  TRI 298, 118, 287, 134, 309, 134, 2, 2
+  TRI 298, 107, 290, 121, 306, 121, 2, 2
+  TRI 298, 107, 293, 115, 303, 115, 15, 15
+  LINE 288, 133, 293, 127, 15
+  LINE 308, 133, 303, 127, 15
+  LINE 285, 147, 290, 141, 15
+  LINE 311, 147, 306, 141, 15
+
+  ' Wooden winter sled parked beside the snowman (x=282..294, y=174..184)
+  LINE 282, 183, 293, 183, 8          ' Steel runner
+  ARC 293, 181, 2, 270, 90, 8          ' Curved front runner tip
+  LINE 284, 180, 284, 183, 6           ' Rear strut
+  LINE 291, 180, 291, 183, 6           ' Front strut
+  RECT 282, 178, 12, 2, 4, 4           ' Red-painted wooden seat
+
+  ' reindeer running left and right
+  gphase = (frame * 24) MOD 360
+  rbounce = ABS(SIN(gphase)) * 2
+
+  ' jump arc when crossing the stream
+  leap = 0
+  IF rx >= 108 AND rx <= 198 THEN
+    dist = ABS(rx - 153)
+    leap = INT(((45 - dist) * (45 - dist)) / 250)
+  END IF
+
+  ry = 191 - rbounce - leap
+  leg1 = SIN(gphase) * 3
+  leg2 = COS(gphase) * 3
+
+  ' stretc legs outward while jumping
+  IF leap > 2 THEN
+    leg1 = rdir * 4
+    leg2 = rdir * 4
+  END IF
+
+  ' moving legs back
+  LINE rx - (rdir * 4), ry + 2, rx - (rdir * 4) - leg2, ry + 7, 8
+  LINE rx + (rdir * 4), ry + 2, rx + (rdir * 4) + leg1, ry + 7, 8
+
+  ' body and tail
+  ELLIPSE rx, ry, 7, 3, 6, 6
+  PSET rx - (rdir * 8), ry - 2, 15
+  PSET rx - (rdir * 7), ry - 2, 7
+
+  ' miving legs front
+  LINE rx - (rdir * 5), ry + 2, rx - (rdir * 5) + leg1, ry + 7, 6
+  LINE rx + (rdir * 3), ry + 2, rx + (rdir * 3) - leg2, ry + 7, 6
+
+  ' neck with red winter collar
+  TRI rx + (rdir * 4), ry - 1, rx + (rdir * 7), ry - 6, rx + (rdir * 8), ry, 6, 6
+  LINE rx + (rdir * 4), ry - 2, rx + (rdir * 7), ry - 1, 4
+
+  ' head
+  hx = rx + (rdir * 8)
+  hy = ry - 6
+  ELLIPSE hx, hy, 3, 2, 6, 6
+  PSET hx + (rdir * 3), hy, 6
+  PSET hx + (rdir * 3), hy - 1, 0
+  PSET hx, hy - 1, 0
+
+  ' antlers
+  LINE hx - rdir, hy - 2, hx - (rdir * 3), hy - 7, 7
+  LINE hx - (rdir * 2), hy - 4, hx, hy - 6, 7
+  LINE hx, hy - 2, hx + rdir, hy - 7, 7
+  LINE hx + rdir, hy - 5, hx + (rdir * 3), hy - 6, 7
 
   ' chimney smoke
   i = 0
@@ -306,7 +411,7 @@ WHILE 1
     i = i + 1
   WEND
 
-  ' falling snowflages
+  ' falling snowflakes
   i = 0
   WHILE i < NUM_SNOW
     PSET snx(i), sny(i), 15
@@ -314,6 +419,58 @@ WHILE 1
   WEND
 
   ' greeting banner
-  TEXT 100, 12, "HAPPY HOLIDAYS!", 15, 1
-  TEXT 116, 24, "PRG32-BASIC", 14, 1
+  TEXT 100, 30, "HAPPY HOLIDAYS!", 15, 1
+  TEXT 116, 42, "PRG32-BASIC", 14, 1
+
+  ' blinking lights on the left building
+  blink = INT(frame / 12) MOD 2
+  lx = 52
+  WHILE lx <= 118
+    ' Compute Y along the two roof slopes
+    IF lx <= 85 THEN
+      ly = 118 - INT((lx - 48) / 2)
+    ELSE
+      ly = 100 + INT((lx - 85) / 2)
+    END IF
+    ' Alternate festive bulb colors every 6 pixels
+    bidx = (INT(lx / 6) + blink) MOD 4
+    bc = 14
+    IF bidx = 1 THEN bc = 4
+    IF bidx = 2 THEN bc = 11
+    IF bidx = 3 THEN bc = 10
+    CIRCLE lx, ly + 1, 1, bc, bc
+    lx = lx + 6
+  WEND
+
+  ' blinking lights on the right building
+  lx = 204
+  WHILE lx <= 270
+    IF lx <= 232 THEN
+      ly = 136 - INT(((lx - 200) * 15) / 32)
+    ELSE
+      ly = 121 + INT(((lx - 232) * 15) / 42)
+    END IF
+    bidx = (INT(lx / 6) + blink) MOD 4
+    bc = 14
+    IF bidx = 1 THEN bc = 4
+    IF bidx = 2 THEN bc = 11
+    IF bidx = 3 THEN bc = 10
+    CIRCLE lx, ly + 1, 1, bc, bc
+    lx = lx + 6
+  WEND
+
+  IF display_fps THEN
+    time_taken = TICKS() - start
+    TEXT 10, 190, "Time taken: " + STR(time_taken) + " FPS: " + STR(1000/time_taken), 0, 15
+  END IF
+
+  k = INKEY
+  IF k = "q" THEN keep_running = 0
+  IF k = "f" THEN
+    IF display_fps THEN
+      display_fps = 0
+    ELSE
+      display_fps = 1
+    END IF
+  END IF
 WEND

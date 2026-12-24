@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
 #include "arena.h"
@@ -19,13 +20,26 @@
 #include "strconv.h"
 #include "types.h"
 
+const uint16_t fn_offsets[FN_COUNT] = {
+#define FN_OFFSET_INIT(id, str, offset) offset,
+        FN_LIST(FN_OFFSET_INIT)
+#undef FN_OFFSET_INIT
+};
+
+const char fn_pool[] =
+#define FN_POOL_STR(id, str, off) str "\0"
+        FN_LIST(FN_POOL_STR);
+#undef FN_POOL_STR
+
+#define FUNCTION_NAME(kw) ((const char*)&fn_pool[fn_offsets[(kw)]])
+
 #define BUILTIN_OK() \
     (builtin_result_t) { .has_error = false, .error = NULL }
 #define BUILTIN_ERR(msg) ((builtin_result_t){.has_error = false, .error = (msg)})
 
 extern int atoi(const char*);
 
-static error_t execute_int(runtime_val_t* out_val, runtime_val_t* args) {
+static error_t builtin_int(runtime_val_t* out_val, runtime_val_t* args) {
     out_val->type = VAL_INT;
     if (args[0].type == VAL_INT) {
         out_val->data.int_val = args[0].data.int_val;
@@ -105,6 +119,18 @@ static error_t builtin_cos(runtime_val_t* out_val, runtime_val_t* args) {
     return SUCCESS();
 }
 
+static error_t builtin_abs(runtime_val_t* out_val, runtime_val_t* args) {
+    out_val->type = args[0].type;
+    if (out_val->type == VAL_INT) {
+        out_val->data.int_val = args[0].data.int_val < 0 ? -args[0].data.int_val : args[0].data.int_val;
+    } else if (out_val->type == VAL_REAL) {
+        out_val->data.real_val = args[0].data.real_val < 0 ? -args[0].data.real_val : args[0].data.real_val;
+    } else {
+        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR SQRT");
+    }
+
+    return SUCCESS();
+}
 static error_t execute_val(runtime_val_t* out_val, runtime_val_t* args) {
     out_val->type = VAL_INT;
     if (args[0].type == VAL_INT || args[0].type == VAL_REAL) {
@@ -277,12 +303,78 @@ static error_t builtin_str(runtime_val_t* out_val, runtime_val_t* args) {
     return SUCCESS();
 }
 
-bool builtin_lookup_function(builtin_spec_t* spec, const char* name) {
+bool builtin_function_spec(builtin_spec_t* out_spec, enum builtin_fn_id id) {
+    switch (id) {
+        case FN_ASC:
+            out_spec->num_args = 1;
+            out_spec->execute = builtin_asc;
+            return true;
+        case FN_ABS:
+            out_spec->num_args = 1;
+            out_spec->execute = builtin_abs;
+            return true;
+        case FN_INT:
+            out_spec->num_args = 1;
+            out_spec->execute = builtin_int;
+            return true;
+        case FN_RND:
+            out_spec->num_args = 0;
+            out_spec->execute = execute_rnd;
+            return true;
+        case FN_STR:
+            out_spec->num_args = 1;
+            out_spec->execute = builtin_str;
+            return true;
+        case FN_EOF:
+            out_spec->num_args = 1;
+            out_spec->execute = builtin_eof;
+            return true;
+        case FN_VAL:
+            out_spec->num_args = 1;
+            out_spec->execute = execute_val;
+            return true;
+        case FN_SIN:
+            out_spec->num_args = 1;
+            out_spec->execute = builtin_sin;
+            return true;
+        case FN_COS:
+            out_spec->num_args = 1;
+            out_spec->execute = builtin_cos;
+            return true;
+        case FN_SQR:
+            out_spec->num_args = 1;
+            out_spec->execute = execute_sqrt;
+            return true;
+        case FN_OPEN:
+            out_spec->num_args = 2;
+            out_spec->execute = builtin_fopen;
+            return true;
+        case FN_CLOSE:
+            out_spec->num_args = 1;
+            out_spec->execute = builtin_fclose;
+            return true;
+        case FN_READLINE:
+            out_spec->num_args = 1;
+            out_spec->execute = builtin_freadline;
+            return true;
+        case FN_TICKS:
+            out_spec->num_args = 0;
+            out_spec->execute = execute_ticks;
+            return true;
+        case FN_COUNT:
+            return false;
+    }
+#if 0
     uint32_t len = strlen(name);
     if (len == 3) {
         if (strncasecmp(name, "ASC", len) == 0) {
             spec->num_args = 1;
             spec->execute = builtin_asc;
+            return true;
+        }
+        if (strncasecmp(name, "ABS", len) == 0) {
+            spec->num_args = 1;
+            spec->execute = builtin_abs;
             return true;
         }
         if (strncasecmp(name, "INT", len) == 0) {
@@ -346,6 +438,19 @@ bool builtin_lookup_function(builtin_spec_t* spec, const char* name) {
         if (strncasecmp(name, "READLINE", len) == 0) {
             spec->num_args = 1;
             spec->execute = builtin_freadline;
+            return true;
+        }
+    }
+#endif
+    return false;
+}
+
+bool builtin_function_id(enum builtin_fn_id* id, const char* name) {
+    uint32_t length = strlen(name);
+    for (int i = 0; i < FN_COUNT; i++) {
+        const char* candidate = FUNCTION_NAME(i);
+        if (strlen(candidate) == length && strncasecmp(name, candidate, length) == 0) {
+            *id = i;
             return true;
         }
     }
