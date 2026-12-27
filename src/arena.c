@@ -33,8 +33,6 @@
 #pragma GCC diagnostic ignored "-Warray-bounds"
 #include "easy_memory.h"
 #pragma GCC diagnostic pop
-#pragma GCC diagnostic pop
-#pragma GCC diagnostic pop
 
 #ifdef PRG32_HOST_SIM
 #include <stdlib.h>

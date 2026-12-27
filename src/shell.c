@@ -15,6 +15,7 @@
 #include "dir_command.h"
 #include "editor.h"
 #include "error.h"
+#include "gfx.h"
 #include "interpreter.h"
 #include "shell_command.h"
 
@@ -35,7 +36,7 @@ static void reset(shell_t* shell) {
         prg32_sd_close(i);
     }
 
-    prg32_band_set_mode(0, PRG32_BAND_MODE_GAME);
+    prg32_band_set_text(0, "PRG32-BASIC");
     prg32_band_set_mode(1, PRG32_BAND_MODE_DEBUG);
 
     if (shell->current_command != NULL) {
@@ -126,6 +127,8 @@ void shell_init(shell_t* shell, void (*exit_funct)(int)) {
     shell->prompt.data.str_val = prompt;
     shell->command = (symbol_entry_t){.active = true, .name = "", .slot = 0};
     reset(shell);
+    gfx_clear(COL_BG);
+    gfx_flush();
 }
 
 static error_t shell_parse_commandline(shell_t* shell, shell_command_t** command) {

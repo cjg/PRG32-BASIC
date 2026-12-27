@@ -26,6 +26,7 @@ error_t gfx_ellipse_command_new(ellipse_stmt_t* params, symbol_entry_t* symbols)
 error_t gfx_rect_command_new(rect_stmt_t* params, symbol_entry_t* symbols);
 error_t gfx_line_command_new(line_stmt_t* params, symbol_entry_t* symbols);
 error_t gfx_arc(arc_stmt_t* params, symbol_entry_t* symbols);
+void gfx_clear(uint16_t color);
 void gfx_flush();
 void gfx_direct_text8(FB_TYPE *dest, uint32_t dest_width, uint32_t dest_height, int x, int y, const char* s, uint16_t fg, uint16_t bg);
 void gfx_text8(int x, int y, const char* s, uint16_t fg, uint16_t bg);

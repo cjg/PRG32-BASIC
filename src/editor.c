@@ -15,6 +15,7 @@
 #include "console.h"
 #include "constants.h"
 #include "error.h"
+#include "gfx.h"
 #include "mini_ctype.h"
 #include "shell_command.h"
 
@@ -407,7 +408,7 @@ static error_t ed_draw(void* ptr) {
     char top_band[48];
     int vis_r;
 
-    prg32_gfx_clear(ED_COL_BG);
+    gfx_clear(ED_COL_BG);
 
     for (vis_r = 0; vis_r < ED_ROWS; vis_r++) {
         int doc_row = ed->row_off + vis_r;

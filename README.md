@@ -18,10 +18,6 @@ PRINT "HELLO WORLD"
 
 ## Acknowledgment
 
-### Fixed-point arithmetic
-
-Fixed-point arithmetic uses the header-only library QNum from Aviato-Dynamics: https://github.com/Aviato-Dynamics/Qnum.
-
 ### Dynamic memory allocator
 
 The dynamic memory allocator backed by a static buffer in the `.BSS` uses the header-only "Easy Memory" library: https://github.com/EasyMem/easy_memory.

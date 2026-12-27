@@ -10,6 +10,7 @@
 
 #include "constants.h"
 #include "fp.h"
+#include "gfx.h"
 
 static char g_text[PRG32_TEXT_ROWS][PRG32_TEXT_COLS];
 static int g_cx = 0;
@@ -42,8 +43,8 @@ void console_clear(void) {
     memset(g_text, ' ', sizeof(g_text));
     g_cx = 0;
     g_cy = 0;
-    prg32_gfx_clear(COL_BG);
-    prg32_gfx_present();
+    gfx_clear(COL_BG);
+    gfx_flush();
 }
 
 void console_putc(int ch) {

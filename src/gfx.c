@@ -58,17 +58,17 @@ static void arc(int32_t cx, int32_t cy, int32_t r, int32_t a1, int32_t a2, uint1
 #define PSET(x, y, c) \
     (((x) >= 0 && (x) < PRG32_GAME_W && (y) >= 0 && (y) < PRG32_GAME_H) ? fb[(y) * PRG32_GAME_W + (x)] = (c) : (void)c)
 
-void gfx_init() { fb = (FB_TYPE*)mem_get_fb(); }
+void gfx_init() {
+    fb = (FB_TYPE*)mem_get_fb();
+    gfx_clear(COL_BG);
+}
 
 error_t gfx_clear_command_new(cls_stmt_t* params, symbol_entry_t* symbols) {
     int32_t color = COL_BG;
     if (params->color != NULL) {
         CHECK_ERR(eval_expression_to_int(&color, params->color, symbols));
-        color = COLOR_FROM_PALETTE(color);
     }
-    for (int i = 0; i < PRG32_GAME_W * PRG32_GAME_H; i++) {
-        fb[i] = color;
-    }
+    gfx_clear(color);
     return SUCCESS();
 }
 
@@ -636,5 +636,11 @@ static void arc(int32_t cx, int32_t cy, int32_t r, int32_t a1, int32_t a2, uint1
     if (filled && (a2 - a1) < 360) {
         line(cx, cy, sx, sy, stroke);
         line(cx, cy, ex, ey, stroke);
+    }
+}
+void gfx_clear(uint16_t color) {
+    color = COLOR_FROM_PALETTE(color);
+    for (int i = 0; i < PRG32_GAME_W * PRG32_GAME_H; i++) {
+        fb[i] = color;
     }
 }
