@@ -285,8 +285,7 @@ void prg32_gfx_clear(uint16_t color) {
     }
 }
 
-void prg32_sprite_draw_bitplanes(int x, int y, const prg32_indexed_sprite_t* sprite, uint32_t frame) {
-    prg32_debug("bits_per_pixel: %d", sprite->bits_per_pixel);
+void prg32_sprite_draw_indexed(int x, int y, const prg32_indexed_sprite_t* sprite, uint32_t frame) {
     assert(frame == 0);
     assert(sprite->bits_per_pixel == 16);
     uint16_t* pixels = (uint16_t*)sprite->pixels;

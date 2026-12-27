@@ -205,14 +205,14 @@ void gfx_flush() {
     prg32_indexed_sprite_t sprite = {
             .pixels = (const uint8_t*)fb,
             .palette = palette16_rgb565,
-            .width = 320,
-            .height = 200,
+            .width = PRG32_GAME_W,
+            .height = PRG32_GAME_H,
             .frame_count = 1,
             .palette_count = 16,
-            .bits_per_pixel = sizeof(FB_TYPE) * 8,
+            .bits_per_pixel = 8 * sizeof(FB_TYPE),
             .transparent_index = -1,
     };
-    prg32_sprite_draw_bitplanes(0, 0, &sprite, 0);
+    prg32_sprite_draw_indexed(0, 0, &sprite, 0);
 }
 
 static void handle_circle(int32_t cx, int32_t cy, int32_t radius, uint16_t stroke, bool filled, uint16_t fill) {
