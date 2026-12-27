@@ -56,8 +56,45 @@ add_custom_command(
   COMMAND cp "${PROJECT_BINARY_DIR}/kgflags/kgflags.h" "${PROJECT_SOURCE_DIR}/src"
 )
 
-# Native Linux Host Simulator (SDL3)
-if("${CMAKE_SYSTEM_PROCESSOR}" MATCHES "i686")
+if(EMSCRIPTEN)
+  message("Building for web")
+  add_executable(prg32-basic
+        ${SOURCE_FILES}
+        src/libprg32_web.c
+  )
+
+  target_compile_definitions(prg32-basic PRIVATE PRG32_HOST_SIM=1 _DEFAULT_SOURCE)
+
+  target_include_directories(prg32-basic PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${PRG32_HOME}/components/prg32/include"
+    "${PRG32_HOME}/components/prg32_audio/include"
+  )
+
+  target_compile_options(prg32-basic PRIVATE
+      -std=c11 -O2 -Wall -Wextra -Werror
+  )
+
+  target_link_options(prg32-basic PRIVATE
+      -sENVIRONMENT=web
+      -sINITIAL_MEMORY=16MB
+      -sNO_EXIT_RUNTIME=1
+      -sEXPORTED_FUNCTIONS=_basic_init,_basic_update,_basic_draw,_web_get_fb,_web_push_key,_web_set_buttons
+      -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,HEAPU8,HEAPU16,UTF8ToString,stringToUTF8,lengthBytesUTF8
+  )
+
+  add_custom_command(
+      OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/index.html"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+              "${CMAKE_CURRENT_SOURCE_DIR}/web/index.html"
+              "${CMAKE_CURRENT_BINARY_DIR}/index.html"
+      DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/web/index.html"
+      COMMENT "Copying web/index.html -> ${CMAKE_CURRENT_BINARY_DIR}/index.html"
+  )
+  add_custom_target(copy_web_index ALL DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/index.html")
+
+elseif("${CMAKE_SYSTEM_PROCESSOR}" MATCHES "i686")
+  # Native Linux Host Simulator (SDL3)
   message("Building for host")
   find_package(SDL3 REQUIRED)
 
