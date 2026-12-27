@@ -12,8 +12,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "arena.h"
 #include "constants.h"
 #include "gfx.h"
+#include "interpreter.h"
 
 /* -------------------------------------------------------------------------- */
 /* Framebuffer & status bands                                                 */
@@ -105,9 +107,19 @@ void prg32_band_set_text(uint8_t band, const char* text) {
 
 void prg32_band_log(const char* message) { prg32_band_set_text(PRG32_BAND_BOTTOM, message); }
 
+static bool in_text8_flush = false;
+static bool sim_enabled = true;
+static bool cpu_throttle_enabled = true;
+static double sim_time_ms = 0.0;
+static uint32_t frame_steps = 0;
+static bool frame_flushed = false;
+
 void prg32_sprite_draw_indexed(int x, int y, const prg32_indexed_sprite_t* sprite, uint32_t frame) {
     if (!sprite || frame != 0 || sprite->bits_per_pixel != 16) {
         return;
+    }
+    if (!in_text8_flush) {
+        frame_flushed = true;
     }
     const uint16_t* pixels = (const uint16_t*)sprite->pixels;
     uint16_t w = sprite->width;
@@ -121,14 +133,14 @@ void prg32_sprite_draw_indexed(int x, int y, const prg32_indexed_sprite_t* sprit
 
 void prg32_gfx_text8(int x, int y, const char* s, uint16_t fg, uint16_t bg) {
     gfx_text8(x, y, s, fg, bg);
+    in_text8_flush = true;
     gfx_flush();
+    in_text8_flush = false;
 }
 
 void prg32_gfx_pixel(int x, int y, uint16_t color) { set_pixel(x, y + VIEW_Y, color); }
 
 void prg32_gfx_rect(int x, int y, int w, int h, uint16_t color) { fill_rect(x, y + VIEW_Y, w, h, color); }
-
-void prg32_gfx_present(void) {}
 
 /* -------------------------------------------------------------------------- */
 /* Keyboard ring buffer & button state (single-threaded)                      */
@@ -170,7 +182,106 @@ uint32_t prg32_input_read(void) { return button_state; }
 /* Time, RNG & logging                                                        */
 /* -------------------------------------------------------------------------- */
 
-uint32_t prg32_ticks_ms(void) { return (uint32_t)emscripten_get_now(); }
+/* -------------------------------------------------------------------------- */
+/* 400 MHz CPU + 15 ms display calibration & virtual clock                    */
+/* -------------------------------------------------------------------------- */
+
+/* Calibrated against ESP32-P4 @ 400 MHz: ops.bas (~911k/30s) & winter32.bas (~29-30 fps) */
+#define TARGET_STEPS_PER_MS 64.3
+#define SIM_FLUSH_MS 11.0
+
+void web_sim_add_steps(uint32_t steps) { frame_steps += steps; }
+
+/* Startup micro-benchmark to detect if this browser is faster than the 400 MHz P4. */
+EMSCRIPTEN_KEEPALIVE
+int web_calibrate(void) {
+    static const char* bench_script =
+            "i = 0\n"
+            "WHILE i < 2000\n"
+            "i = i + 1\n"
+            "WEND\n";
+
+    mem_init();
+    arena_init();
+
+    bool prev_sim = sim_enabled;
+    sim_enabled = false;
+
+    uint32_t total_steps = 0;
+    double t0 = emscripten_get_now();
+    for (int run = 0; run < 5; run++) {
+        interpreter_t* interp = NULL;
+        if (interpreter_new(&interp).is_error) break;
+        if (interpreter_begin(interp, bench_script, (uint32_t)strlen(bench_script)).is_error) break;
+        while (!interp->completed) {
+            if (interpreter_update(interp).is_error) break;
+        }
+        total_steps += 4001u;
+        arena_reset();
+        if (emscripten_get_now() - t0 >= 25.0) {
+            break;
+        }
+    }
+
+    double elapsed = emscripten_get_now() - t0;
+    if (elapsed < 0.05) elapsed = 0.05;
+    double host_steps_per_ms = (double)total_steps / elapsed;
+
+    cpu_throttle_enabled = (host_steps_per_ms > TARGET_STEPS_PER_MS);
+    sim_enabled = prev_sim;
+    frame_steps = 0;
+    frame_flushed = false;
+    sim_time_ms = emscripten_get_now();
+
+    return (int)host_steps_per_ms;
+}
+
+EMSCRIPTEN_KEEPALIVE
+void web_set_sim_enabled(int enabled) {
+    sim_enabled = (enabled != 0);
+    frame_steps = 0;
+    frame_flushed = false;
+    sim_time_ms = emscripten_get_now();
+}
+
+/* Advances the simulated clock and returns ms JS should wait before next frame. */
+EMSCRIPTEN_KEEPALIVE
+double web_end_frame(double real_exec_ms, double wall_delta_ms) {
+    if (!sim_enabled) {
+        frame_steps = 0;
+        frame_flushed = false;
+        sim_time_ms = emscripten_get_now();
+        return 0.0;
+    }
+
+    if (wall_delta_ms < 0.0) wall_delta_ms = 0.0;
+    if (wall_delta_ms > 100.0) wall_delta_ms = 100.0;
+
+    if (frame_steps == 0 && !frame_flushed) {
+        /* Idle at shell prompt or editor: advance at real wall-clock speed. */
+        sim_time_ms += wall_delta_ms;
+        return 0.0;
+    }
+
+    double cpu_ms = cpu_throttle_enabled ? ((double)frame_steps / TARGET_STEPS_PER_MS) : real_exec_ms;
+    double disp_ms = frame_flushed ? SIM_FLUSH_MS : 0.0;
+    double sim_cost = cpu_ms + disp_ms;
+
+    double advance = (sim_cost > real_exec_ms) ? sim_cost : real_exec_ms;
+    sim_time_ms += advance;
+
+    frame_steps = 0;
+    frame_flushed = false;
+
+    return (sim_cost > real_exec_ms) ? (sim_cost - real_exec_ms) : 0.0;
+}
+
+uint32_t prg32_ticks_ms(void) {
+    if (sim_enabled) {
+        return (uint32_t)sim_time_ms;
+    }
+    return (uint32_t)emscripten_get_now();
+}
 
 uint32_t prg32_random_number(uint32_t min, uint32_t max) {
     if (max <= min) return min;

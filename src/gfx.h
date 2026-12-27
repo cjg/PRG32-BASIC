@@ -10,7 +10,7 @@
 #include "error.h"
 #include "symbol_table.h"
 
-#ifdef PRG32_HOST_SIM
+#if defined(PRG32_HOST_SIM) || defined(PRG32_WASM)
 #define FB_TYPE uint16_t
 #else
 #define FB_TYPE uint8_t
@@ -30,3 +30,4 @@ void gfx_clear(uint16_t color);
 void gfx_flush();
 void gfx_direct_text8(FB_TYPE *dest, uint32_t dest_width, uint32_t dest_height, int x, int y, const char* s, uint16_t fg, uint16_t bg);
 void gfx_text8(int x, int y, const char* s, uint16_t fg, uint16_t bg);
+void gfx_text8_immediate(int x, int y, const char* s, uint16_t fg, uint16_t bg);

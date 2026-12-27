@@ -408,6 +408,12 @@
                 </div>
                 <div class="bar-group">
                     <button
+                        id="sim-btn"
+                        title="Toggle 400 MHz ESP32-P4 + 15 ms display simulation"
+                    >
+                        [400MHZ: ON]
+                    </button>
+                    <button
                         id="files-btn"
                         aria-expanded="false"
                         aria-controls="files-drawer"
@@ -831,10 +837,28 @@
                     const webGetFb = Module._web_get_fb;
                     const webPushKey = Module._web_push_key;
                     const webSetButtons = Module._web_set_buttons;
+                    const webCalibrate = Module._web_calibrate;
+                    const webEndFrame = Module._web_end_frame;
+                    const webSetSimEnabled = Module._web_set_sim_enabled;
+                    const simBtn = document.getElementById("sim-btn");
 
+                    let simEnabled = true;
+                    const hostStepsPerMs = webCalibrate();
                     basicInit();
-                    statusEl.textContent = "READY";
+                    statusEl.textContent = `READY (${hostStepsPerMs} STEPS/MS)`;
                     canvas.focus();
+
+                    let nextFrameAt = performance.now();
+                    let lastWallMs = nextFrameAt;
+
+                    simBtn.addEventListener("click", () => {
+                        simEnabled = !simEnabled;
+                        webSetSimEnabled(simEnabled ? 1 : 0);
+                        simBtn.textContent = simEnabled ? "[400MHZ: ON]" : "[400MHZ: OFF]";
+                        nextFrameAt = performance.now();
+                        lastWallMs = nextFrameAt;
+                        canvas.focus();
+                    });
 
                     window.addEventListener("keydown", (e) => {
                         if (aboutDialog.open) return;
@@ -889,11 +913,23 @@
                         webSetButtons(0);
                     });
 
-                    function frame() {
+                    function frame(now) {
+                        requestAnimationFrame(frame);
+                        if (simEnabled && now + 1.0 < nextFrameAt) {
+                            return;
+                        }
+
+                        const wallDelta = now - lastWallMs;
+                        lastWallMs = now;
+
+                        const t0 = performance.now();
                         basicUpdate();
                         basicDraw();
                         blitFramebuffer(webGetFb());
-                        requestAnimationFrame(frame);
+                        const realExecMs = performance.now() - t0;
+
+                        const waitMs = webEndFrame(realExecMs, wallDelta);
+                        nextFrameAt = waitMs > 0 ? Math.max(now, nextFrameAt) + waitMs : now;
                     }
                     requestAnimationFrame(frame);
                 },

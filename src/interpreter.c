@@ -23,6 +23,10 @@
 #include "strconv.h"
 #include "types.h"
 
+#ifdef PRG32_WASM
+extern void web_sim_add_steps(uint32_t steps);
+#endif
+
 //
 // @brief Stackless AST advance logic using parent pointers.
 //
@@ -115,6 +119,9 @@ error_t interpreter_update(interpreter_t* interpreter) {
             case NODE_INPUT:
             case NODE_CLS:
                 // handle in draw
+#ifdef PRG32_WASM
+                web_sim_add_steps(steps);
+#endif
                 return SUCCESS();
             case NODE_TEXT: {
                 CHECK_ERR(gfx_text_command_new((text_stmt_t*)interpreter->program_counter->data,
@@ -233,6 +240,9 @@ error_t interpreter_update(interpreter_t* interpreter) {
         }
         interpreter->program_counter = advance_pc(interpreter->program_counter);
     }
+#ifdef PRG32_WASM
+    web_sim_add_steps(steps);
+#endif
     return SUCCESS();
 }
 
@@ -262,6 +272,7 @@ error_t interpreter_draw(interpreter_t* interpreter) {
                 latest_flush = prg32_ticks_ms();
                 CHECK_ERR(gfx_clear_command_new((cls_stmt_t*)interpreter->program_counter->data,
                                                 interpreter->symbol_table.symbols));
+                console_reset();
             } break;
             case NODE_PRINT: {
                 runtime_val_t val;
@@ -298,6 +309,9 @@ error_t interpreter_draw(interpreter_t* interpreter) {
         }
         interpreter->program_counter = advance_pc(interpreter->program_counter);
     }
+#ifdef PRG32_WASM
+    web_sim_add_steps(steps);
+#endif
     return SUCCESS();
 }
 

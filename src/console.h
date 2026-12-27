@@ -13,5 +13,6 @@ void console_print_fp(float f);
 void console_print_nl();
 void console_print_char(char c);
 void console_clear(void);
+void console_reset(void);
 
 #endif  // PRG32_BASIC_CONSOLE_H

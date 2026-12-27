@@ -16,7 +16,7 @@
 #include "expression.h"
 #include "math_p4.h"
 
-static const uint16_t palette16_rgb565[16] = {
+static const uint16_t palette16_rgb565[18] = {
         0x0000, /*  0: Black         */
         0x0015, /*  1: Blue          */
         0x0540, /*  2: Green         */
@@ -32,13 +32,26 @@ static const uint16_t palette16_rgb565[16] = {
         0xFAAA, /* 12: Light Red     */
         0xFABF, /* 13: Light Magenta */
         0xFFEA, /* 14: Yellow        */
-        0xFFFF  /* 15: White         */
+        0xFFFF  /* 15: White         */,
+        COL_FG,
+        COL_BG
 };
 
-#ifdef PRG32_HOST_SIM
+#if defined(PRG32_HOST_SIM) || defined(PRG32_WASM)
 #define COLOR_FROM_PALETTE(c) (((c) >= 0 && (c) < 16) ? palette16_rgb565[(c)] : (c))
 #else
-#define COLOR_FROM_PALETTE(c) (c)
+static uint8_t color_to_palette_index(int32_t c) {
+    if (c >= 0 && c < 18) {
+        return (uint8_t)c;
+    }
+    for (int i = 0; i < 18; i++) {
+        if (palette16_rgb565[i] == (uint16_t)c) {
+            return (uint8_t)i;
+        }
+    }
+    return 0;
+}
+#define COLOR_FROM_PALETTE(c) color_to_palette_index((c))
 #endif
 
 static FB_TYPE* fb;
@@ -208,7 +221,7 @@ void gfx_flush() {
             .width = PRG32_GAME_W,
             .height = PRG32_GAME_H,
             .frame_count = 1,
-            .palette_count = 16,
+            .palette_count = 18,
             .bits_per_pixel = 8 * sizeof(FB_TYPE),
             .transparent_index = -1,
     };
@@ -542,6 +555,25 @@ void gfx_text8(int x, int y, const char* s, uint16_t fg, uint16_t bg) {
                      COLOR_FROM_PALETTE(background));
 }
 
+void gfx_text8_immediate(int x, int y, const char* s, uint16_t fg, uint16_t bg) {
+    gfx_text8(x, y, s, fg, bg);
+    FB_TYPE sprite_sb[8 * 8];
+    int32_t foreground = fg;
+    int32_t background = bg;
+    gfx_direct_text8(sprite_sb, 8, 8, 0, 0, s, COLOR_FROM_PALETTE(foreground), COLOR_FROM_PALETTE(background));
+    prg32_indexed_sprite_t sprite = {
+            .pixels = (const uint8_t*)sprite_sb,
+            .palette = palette16_rgb565,
+            .width = 8,
+            .height = 8,
+            .frame_count = 1,
+            .palette_count = 18,
+            .bits_per_pixel = 8 * sizeof(FB_TYPE),
+            .transparent_index = -1,
+    };
+    prg32_sprite_draw_indexed(x, y, &sprite, 0);
+}
+
 void gfx_direct_text8(FB_TYPE* dest, uint32_t dest_width, uint32_t dest_height, int x, int y, const char* s,
                       uint16_t fg, uint16_t bg) {
 #undef PSET
@@ -638,8 +670,10 @@ static void arc(int32_t cx, int32_t cy, int32_t r, int32_t a1, int32_t a2, uint1
         line(cx, cy, ex, ey, stroke);
     }
 }
+
 void gfx_clear(uint16_t color) {
-    color = COLOR_FROM_PALETTE(color);
+    int32_t c = color;
+    color = COLOR_FROM_PALETTE(c);
     for (int i = 0; i < PRG32_GAME_W * PRG32_GAME_H; i++) {
         fb[i] = color;
     }

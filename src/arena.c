@@ -34,7 +34,7 @@
 #include "easy_memory.h"
 #pragma GCC diagnostic pop
 
-#ifdef PRG32_HOST_SIM
+#if defined(PRG32_HOST_SIM) || defined(PRG32_WASM)
 #include <stdlib.h>
 static uint8_t* s_host_block = NULL;
 #else
@@ -63,7 +63,7 @@ static uint16_t* fb;
 
 void mem_init() {
     uint8_t* base = NULL;
-#ifdef PRG32_HOST_SIM
+#if defined(PRG32_HOST_SIM) || defined(PRG32_WASM)
     if (!s_host_block) {
         s_host_block = (uint8_t*)calloc(1, PRG32_BULK_TOTAL_SIZE);
     }

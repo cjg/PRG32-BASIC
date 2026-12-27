@@ -277,14 +277,6 @@ void prg32_band_set_text(uint8_t band, const char* text) {
     }
 }
 
-void prg32_gfx_clear(uint16_t color) {
-    uint16_t* dst = &fb[VIEW_Y * FB_W];
-    size_t count = (size_t)FB_W * VIEW_H;
-    for (size_t i = 0; i < count; i++) {
-        dst[i] = color;
-    }
-}
-
 void prg32_sprite_draw_indexed(int x, int y, const prg32_indexed_sprite_t* sprite, uint32_t frame) {
     assert(frame == 0);
     assert(sprite->bits_per_pixel == 16);

@@ -63,7 +63,7 @@ if(EMSCRIPTEN)
         src/libprg32_web.c
   )
 
-  target_compile_definitions(prg32-basic PRIVATE PRG32_HOST_SIM=1 _DEFAULT_SOURCE)
+  target_compile_definitions(prg32-basic PRIVATE PRG32_WASM _DEFAULT_SOURCE)
 
   target_include_directories(prg32-basic PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
@@ -79,7 +79,7 @@ if(EMSCRIPTEN)
       -sENVIRONMENT=web
       -sINITIAL_MEMORY=16MB
       -sNO_EXIT_RUNTIME=1
-      -sEXPORTED_FUNCTIONS=_basic_init,_basic_update,_basic_draw,_web_get_fb,_web_push_key,_web_set_buttons
+      -sEXPORTED_FUNCTIONS=_basic_init,_basic_update,_basic_draw,_web_get_fb,_web_push_key,_web_set_buttons,_web_calibrate,_web_end_frame,_web_set_sim_enabled
       -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,HEAPU8,HEAPU16,UTF8ToString,stringToUTF8,lengthBytesUTF8
   )
 

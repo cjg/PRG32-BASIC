@@ -21,7 +21,7 @@ static void console_redraw_char(int x, int y) {
         return;
     }
     char s[2] = {g_text[y][x], 0};
-    prg32_gfx_text8(x * 8, y * 8, s, COL_FG, COL_BG);
+    gfx_text8_immediate(x * 8, y * 8, s, COL_FG, COL_BG);
 }
 
 static void console_redraw_all(void) {
@@ -39,10 +39,14 @@ static void console_scroll(void) {
     console_redraw_all();
 }
 
-void console_clear(void) {
+void console_reset(void) {
     memset(g_text, ' ', sizeof(g_text));
     g_cx = 0;
     g_cy = 0;
+}
+
+void console_clear(void) {
+    console_reset();
     gfx_clear(COL_BG);
     gfx_flush();
 }
