@@ -174,11 +174,12 @@ error_t interpreter_update(interpreter_t* interpreter) {
                                 interpreter->symbol_table.symbols[assign->var_slot].val.data.array_val.size) {
                         return ERROR(interpreter->program_counter, "INDEX OUT OF BOUND");
                     }
-                    if (interpreter->symbol_table.symbols[assign->var_slot].val.type == VAL_STR) {
-                        arena_free(interpreter->symbol_table.symbols[assign->var_slot].val.data.str_val);
+                    runtime_val_t* slot_item =
+                            &interpreter->symbol_table.symbols[assign->var_slot].val.data.array_val.items[index.data.int_val];
+                    if (slot_item->type == VAL_STR) {
+                        arena_free(slot_item->data.str_val);
                     }
-                    interpreter->symbol_table.symbols[assign->var_slot].val.data.array_val.items[index.data.int_val] =
-                            val;
+                    *slot_item = val;
                 } else {
                     if (interpreter->symbol_table.symbols[assign->var_slot].val.type == VAL_STR) {
                         arena_free(interpreter->symbol_table.symbols[assign->var_slot].val.data.str_val);
