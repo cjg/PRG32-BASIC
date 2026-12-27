@@ -79,13 +79,15 @@ static error_t execute_sqrt(runtime_val_t* out_val, runtime_val_t* args) {
     }
 
     if (args[0].type != VAL_REAL) {
-        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR SQRT");
+        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR SQR");
     }
 
     out_val->type = VAL_REAL;
     out_val->data.real_val = p4_sqrtf(args[0].data.real_val);
     return SUCCESS();
 }
+
+#define DEG2RAD (3.14159265f / 180.0f)
 
 static error_t builtin_sin(runtime_val_t* out_val, runtime_val_t* args) {
     // if the argument is an INT we convert it to REAL
@@ -95,11 +97,11 @@ static error_t builtin_sin(runtime_val_t* out_val, runtime_val_t* args) {
     }
 
     if (args[0].type != VAL_REAL) {
-        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR SQRT");
+        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR SIN");
     }
 
     out_val->type = VAL_REAL;
-    out_val->data.real_val = p4_sinf(args[0].data.real_val);
+    out_val->data.real_val = p4_sinf(args[0].data.real_val * DEG2RAD);
     return SUCCESS();
 }
 
@@ -111,11 +113,11 @@ static error_t builtin_cos(runtime_val_t* out_val, runtime_val_t* args) {
     }
 
     if (args[0].type != VAL_REAL) {
-        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR SQRT");
+        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR COS");
     }
 
     out_val->type = VAL_REAL;
-    out_val->data.real_val = p4_cosf(args[0].data.real_val);
+    out_val->data.real_val = p4_cosf(args[0].data.real_val * DEG2RAD);
     return SUCCESS();
 }
 
@@ -126,7 +128,7 @@ static error_t builtin_abs(runtime_val_t* out_val, runtime_val_t* args) {
     } else if (out_val->type == VAL_REAL) {
         out_val->data.real_val = args[0].data.real_val < 0 ? -args[0].data.real_val : args[0].data.real_val;
     } else {
-        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR SQRT");
+        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR ABS");
     }
 
     return SUCCESS();
@@ -286,16 +288,24 @@ static error_t builtin_asc(runtime_val_t* out_val, runtime_val_t* args) {
 
 static error_t builtin_str(runtime_val_t* out_val, runtime_val_t* args) {
     out_val->type = VAL_STR;
-    if (args[0].type != VAL_INT) {
-        return ERROR_AT_LINE(0, "INVALID TYPE");
-    }
-    char* tmp = arena_alloc_temp(12);
+    char* tmp = arena_alloc_temp(16);
     if (tmp == NULL) {
         return ERROR_AT_LINE(0, "OUT OF MEMORY");
     }
-    int32_to_string(tmp, 12, args[0].data.int_val);
+    if (args[0].type == VAL_INT) {
+        int32_to_string(tmp, 16, args[0].data.int_val);
+    } else if (args[0].type == VAL_REAL) {
+        fmt_float(tmp, 16, args[0].data.real_val, 4);
+    } else {
+        arena_free(tmp);
+        return ERROR_AT_LINE(0, "INVALID ARGUMENT TYPE FOR STR");
+    }
     uint16_t size = strlen(tmp) + 1;
     char* s = arena_alloc(size);
+    if (s == NULL) {
+        arena_free(tmp);
+        return ERROR_AT_LINE(0, "OUT OF MEMORY");
+    }
     memset(s, 0, size);
     memcpy(s, tmp, size - 1);
     arena_free(tmp);
