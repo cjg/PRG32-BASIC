@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_gpu.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_video.h>
@@ -135,7 +136,7 @@ void libprg32_draw() {
 
         // bottom band
         rect(0, BOTTOM_BAND_Y, FB_W, BAND_H, bottom_band_bg);
-        gfx_direct_text8(fb, FB_W, FB_H,6, BOTTOM_BAND_Y + 6, bottom_band_text, bottom_band_fg, bottom_band_bg);
+        gfx_direct_text8(fb, FB_W, FB_H, 6, BOTTOM_BAND_Y + 6, bottom_band_text, bottom_band_fg, bottom_band_bg);
 
         SDL_UpdateTexture(tex, NULL, fb, FB_W * sizeof(uint16_t));
         SDL_RenderClear(ren);
@@ -284,12 +285,16 @@ void prg32_gfx_clear(uint16_t color) {
     }
 }
 
-void prg32_sprite_draw_frame(int x, int y, int w, int h, const uint16_t* frames, uint32_t frame, uint16_t transparent) {
+void prg32_sprite_draw_bitplanes(int x, int y, const prg32_indexed_sprite_t* sprite, uint32_t frame) {
+    prg32_debug("bits_per_pixel: %d", sprite->bits_per_pixel);
     assert(frame == 0);
-    (void)transparent;
+    assert(sprite->bits_per_pixel == 16);
+    uint16_t* pixels = (uint16_t*)sprite->pixels;
+    uint16_t w = sprite->width;
+    uint16_t h = sprite->height;
     for (int i = 0; i < h; i++) {
         for (int j = 0; j < w; j++) {
-            set_pixel(x + j, y + i + VIEW_Y, frames[i * w + j]);
+            set_pixel(x + j, y + i + VIEW_Y, pixels[i * w + j]);
         }
     }
 }
