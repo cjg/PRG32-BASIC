@@ -11,7 +11,7 @@ while i <= n
     x = i * 1.0
     s = s + x
     i = i + 1
-end while
+wend
 
 print s
 

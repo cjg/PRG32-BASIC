@@ -9,12 +9,12 @@ WHILE NOT EOF(f)
         k = ""
         WHILE k = ""
             k = INKEY
-        END WHILE
+        WEND
     END IF
     line = READLINE(f)
     PRINT line_number, "|", line
     line_number = line_number + 1
-END WHILE
+WEND
 
 CLOSE(f)
 

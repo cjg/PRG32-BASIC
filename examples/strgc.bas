@@ -7,7 +7,7 @@ while j < 100000
 while i < 1
     i = i + 1
     z = x + " " + y
-end while
+wend
 j = j + 1
 PRINT "After ", (j * 10000), " ops"
-END WHILE
+WEND

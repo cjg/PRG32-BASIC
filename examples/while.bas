@@ -5,6 +5,6 @@ i = 1
 WHILE i <= n
     sum = sum + i
     i = i + 1
-END WHILE
+WEND
 
 PRINT sum

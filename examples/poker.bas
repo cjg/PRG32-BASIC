@@ -29,7 +29,7 @@ i = 0
 WHILE i < 52
     deck(i) = i
     i = i + 1
-END WHILE
+WEND
 
 DIM hand(5)
 DIM held(5)
@@ -71,12 +71,12 @@ WHILE running
         END IF
 
         i = i + 1
-    END WHILE
+    WEND
 
     btn = INKEY
     WHILE btn = ""
         btn = INKEY
-    END WHILE
+    WEND
 
     ' exit with x or q buttons
     running = btn <> "x" AND btn <> "q"
@@ -110,7 +110,7 @@ WHILE running
         WHILE i < 52
             deck(i) = i
             i = i + 1
-        END WHILE
+        WEND
 
         i = 51
         WHILE i > 0
@@ -119,14 +119,14 @@ WHILE running
             deck(i) = deck(j)
             deck(j) = tmp
             i = i - 1
-        END WHILE
+        WEND
 
         i = 0
         WHILE i < 5
             hand(i) = deck(i)
             held(i) = 0
             i = i + 1
-        END WHILE
+        WEND
 
         deck_pos = 5
 
@@ -163,21 +163,21 @@ WHILE running
                 deck_pos = deck_pos + 1
             END IF
             i = i + 1
-        END WHILE
+        WEND
 
         ' we count how many of each rank we have
         i = 0
         WHILE i < 13
             rank_cnt(i) = 0
             i = i + 1
-        END WHILE
+        WEND
 
         i = 0
         WHILE i < 5
             r = hand(i) MOD 13
             rank_cnt(r) = rank_cnt(r) + 1
             i = i + 1
-        END WHILE
+        WEND
 
         ' we check if all the cards are of the same suit
         suit = INT(hand(0) / 13)
@@ -188,7 +188,7 @@ WHILE running
                 flush = 0
             END IF
             i = i + 1
-        END WHILE
+        WEND
 
         pairs = 0
         high_pair = 0
@@ -221,7 +221,7 @@ WHILE running
                 END IF
             END IF
             r = r + 1
-        END WHILE
+        WEND
 
         straight = 0
         royal = 0
@@ -279,4 +279,4 @@ WHILE running
             state = 0
         END IF
     END IF
-END WHILE
+WEND

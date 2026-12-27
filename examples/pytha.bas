@@ -3,12 +3,12 @@ a = 0
 WHILE a <= 0
     INPUT "Enter the length of a:", a
     a = VAL(a)
-END WHILE
+WEND
 b = 0
 WHILE b <= 0
     INPUT "Enter the length of b:", b
     b = VAL(b)
-END WHILE
+WEND
 
 c = SQR(a * a + b * b)
 PRINT ""

@@ -4,7 +4,7 @@ PRINT "Press a key to continue"
 k = ""
 WHILE k = ""
     k = INKEY
-END WHILE
+WEND
 
 PRINT "You pressed '", k, "'"
 

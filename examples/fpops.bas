@@ -11,10 +11,10 @@ WHILE elapsed < 30000
     i = 0.0
     WHILE i < n
         i = i + 1.0
-    END WHILE
+    WEND
     ops = ops + n + 4
     elapsed = TICKS() - t0
-END WHILE
+WEND
 
 seconds = elapsed / 1000.0
 ops_per_second = ops / seconds
