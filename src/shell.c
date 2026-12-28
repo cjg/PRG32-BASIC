@@ -30,14 +30,77 @@ typedef struct {
     interpreter_t* interpreter;
 } interpreter_wrapper_t;
 
+static void shell_set_bands(void) {
+    prg32_band_set_mode(0, PRG32_BAND_MODE_CUSTOM);
+    prg32_band_set_mode(1, PRG32_BAND_MODE_CUSTOM);
+    prg32_band_set_colors(0, COL_BAND_FG, COL_BAND_BG);
+    prg32_band_set_colors(1, COL_BAND_FG, COL_BAND_BG);
+    prg32_band_set_text(0, "PRG32-BASIC | READY");
+    prg32_band_set_text(1, "SHELL | DIR  RUN <F>  EDIT <F>");
+}
+
+static void history_push(shell_t* shell, const char* cmd) {
+    if (cmd == NULL || cmd[0] == '\0') {
+        return;
+    }
+    if (shell->history_count > 0 && strcmp(shell->history[shell->history_count - 1], cmd) == 0) {
+        shell->history_index = shell->history_count;
+        return;
+    }
+    if (shell->history_count == SHELL_HISTORY_MAX) {
+        memmove(shell->history[0], shell->history[1], (SHELL_HISTORY_MAX - 1) * BASIC_MAX_INPUT_LEN);
+        shell->history_count--;
+    }
+    strncpy(shell->history[shell->history_count], cmd, BASIC_MAX_INPUT_LEN - 1);
+    shell->history[shell->history_count][BASIC_MAX_INPUT_LEN - 1] = '\0';
+    shell->history_count++;
+    shell->history_index = shell->history_count;
+}
+
+static const char* shell_history_prev(void* ctx, const char* current) {
+    shell_t* shell = (shell_t*)ctx;
+    if (shell->history_count == 0 || shell->history_index == 0) {
+        return NULL;
+    }
+    if (shell->history_index == shell->history_count) {
+        strncpy(shell->history_draft, current != NULL ? current : "", BASIC_MAX_INPUT_LEN - 1);
+        shell->history_draft[BASIC_MAX_INPUT_LEN - 1] = '\0';
+    }
+    shell->history_index--;
+    return shell->history[shell->history_index];
+}
+
+static const char* shell_history_next(void* ctx) {
+    shell_t* shell = (shell_t*)ctx;
+    if (shell->history_index >= shell->history_count) {
+        return NULL;
+    }
+    shell->history_index++;
+    if (shell->history_index == shell->history_count) {
+        return shell->history_draft;
+    }
+    return shell->history[shell->history_index];
+}
+
+static void shell_print_banner(void) {
+    uint32_t available = 0;
+    arena_info(&available);
+    console_print_string("         **** PRG32-BASIC ****\n");
+    console_print_string("          BY GIUSEPPE COVIELLO\n");
+    console_print_string("            LICENSE: GPL-2.0\n");
+    console_print_string("       github.com/cjg/PRG32-BASIC\n");
+    console_print_string("        ");
+    console_print_int((int32_t)available);
+    console_print_string(" BASIC BYTES FREE\n\n");
+}
+
 static void reset(shell_t* shell) {
     // closing all open files
     for (int8_t i = 0; i < 8; i++) {
         prg32_sd_close(i);
     }
 
-    prg32_band_set_text(0, "PRG32-BASIC");
-    prg32_band_set_mode(1, PRG32_BAND_MODE_DEBUG);
+    shell_set_bands();
 
     if (shell->current_command != NULL) {
         shell->current_command->finalize(shell->current_command);
@@ -45,7 +108,8 @@ static void reset(shell_t* shell) {
     }
 
     arena_reset();
-    shell->prompt.data.str_val = arena_strdup("> ");
+    shell->history_index = shell->history_count;
+    shell->prompt.data.str_val = arena_strdup("READY.\n");
     input_handler_begin(&shell->input_handler, &shell->prompt, 0, 0, &shell->command);
     shell->err = SUCCESS();
 }
@@ -121,14 +185,18 @@ static error_t read_script(char** script, const char* filename) {
 
 void shell_init(shell_t* shell, void (*exit_funct)(int)) {
     shell->exit_funct = exit_funct;
+    shell->history_count = 0;
+    shell->history_index = 0;
+    shell->history_draft[0] = '\0';
     input_handler_init(&shell->input_handler);
+    input_handler_set_history(&shell->input_handler, shell_history_prev, shell_history_next, shell);
     shell->prompt.type = EXPR_STR_LITERAL;
-    char* prompt = arena_strdup("> ");
+    char* prompt = arena_strdup("READY.\n");
     shell->prompt.data.str_val = prompt;
     shell->command = (symbol_entry_t){.active = true, .name = "", .slot = 0};
+    console_clear();
+    shell_print_banner();
     reset(shell);
-    gfx_clear(COL_BG);
-    gfx_flush();
 }
 
 static error_t shell_parse_commandline(shell_t* shell, shell_command_t** command) {
@@ -139,6 +207,7 @@ static error_t shell_parse_commandline(shell_t* shell, shell_command_t** command
         *command = NULL;
         return SUCCESS();
     }
+    history_push(shell, cmd);
 
     if (cmd_len == 3) {
         if (strncasecmp(cmd, "DIR", 3) == 0) {
@@ -261,6 +330,11 @@ void shell_draw(shell_t* shell) {
     }
 
     if (shell->current_command != NULL) {
+        prg32_band_set_mode(0, PRG32_BAND_MODE_CUSTOM);
+        prg32_band_set_mode(1, PRG32_BAND_MODE_DEBUG);
+        prg32_band_set_colors(0, COL_BAND_FG, COL_BAND_BG);
+        prg32_band_set_colors(1, COL_BAND_FG, COL_BAND_BG);
+        prg32_band_set_text(0, "PRG32-BASIC | RUNNING");
         // run the command if it is set
         shell->err = shell->current_command->draw(shell->current_command);
         if (shell->err.is_error) {
@@ -268,6 +342,8 @@ void shell_draw(shell_t* shell) {
         }
         return;
     }
+
+    shell_set_bands();
 
     if (input_handler_draw(&shell->input_handler)) {
         return;

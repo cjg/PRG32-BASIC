@@ -25,10 +25,10 @@ void basic_init() {
     shell_init(&shell, exit_funct);
     prg32_band_set_colors(0, COL_BAND_FG, COL_BAND_BG);
     prg32_band_set_colors(1, COL_BAND_FG, COL_BAND_BG);
-    prg32_band_set_mode(0, PRG32_BAND_MODE_GAME);
-    prg32_band_set_mode(1, PRG32_BAND_MODE_DEBUG);
-    prg32_band_set_text(0, "PRG32-BASIC");
-    console_clear();
+    prg32_band_set_mode(0, PRG32_BAND_MODE_CUSTOM);
+    prg32_band_set_mode(1, PRG32_BAND_MODE_CUSTOM);
+    prg32_band_set_text(0, "PRG32-BASIC | READY");
+    prg32_band_set_text(1, "SHELL | DIR  RUN <F>  EDIT <F>");
 }
 
 static uint32_t draw_completed_at = 0;

@@ -32,8 +32,8 @@
 #define ED_COL_NUM 0x07FF    /* Bright cyan for numbers & line refs */
 #define ED_COL_STR 0x07E0    /* Neon green for string literals */
 #define ED_COL_REM 0xC4DF    /* Soft lilac-pink for comments */
-#define ED_COL_CUR_FG 0x200B /* Deep purple text inside cursor block */
-#define ED_COL_CUR_BG 0xF950 /* Signature neon pink cursor block */
+#define ED_COL_CUR_FG COL_CUR_FG /* Deep purple text inside cursor block */
+#define ED_COL_CUR_BG COL_CUR_BG /* Signature neon pink cursor block */
 #define ED_COL_ERR_BG 0x8000 /* Dark crimson highlight for error lines */
 
 typedef struct {

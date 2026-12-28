@@ -25,8 +25,11 @@ typedef struct {
     bool started;
     bool finished;
     uint16_t length;
+    uint16_t cursor;
+    uint16_t prev_length;
+    uint16_t prev_cursor;
+    bool dirty;
     char* buffer;
-    char next_char;
     uint8_t var_slot;
     uint16_t line_number;
     symbol_entry_t* symbols;
@@ -34,13 +37,21 @@ typedef struct {
     expr_node_t* prompt_expr;
     bool prompt_evaluated;
     bool prompt_printed;
-    char *prompt_string;
+    char* prompt_string;
 
-    bool cursor_blink;
-    uint32_t cursor_blink_time;
+    int start_x;
+    int start_y;
+    uint32_t last_btn_ms;
+
+    const char* (*history_prev)(void* ctx, const char* current);
+    const char* (*history_next)(void* ctx);
+    void* history_ctx;
 } input_handler_t;
 
 void input_handler_init(input_handler_t* handler);
+
+void input_handler_set_history(input_handler_t* handler, const char* (*history_prev)(void* ctx, const char* current),
+                               const char* (*history_next)(void* ctx), void* history_ctx);
 
 void input_handler_begin(input_handler_t* handler, expr_node_t* prompt_expr, uint8_t var_slot, uint16_t line_number,
                          symbol_entry_t* symbols);

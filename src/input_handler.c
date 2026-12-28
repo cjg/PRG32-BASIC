@@ -15,12 +15,37 @@
 
 static char input_buffer[BASIC_MAX_INPUT_LEN] = {0};
 
+static void input_replace_buffer(input_handler_t* handler, const char* text) {
+    size_t len = strlen(text);
+    if (len >= BASIC_MAX_INPUT_LEN) {
+        len = BASIC_MAX_INPUT_LEN - 1;
+    }
+    memcpy(handler->buffer, text, len);
+    handler->buffer[len] = '\0';
+    handler->length = (uint16_t)len;
+    handler->cursor = (uint16_t)len;
+    handler->dirty = true;
+}
+
 void input_handler_init(input_handler_t* handler) {
     handler->started = false;
     handler->finished = false;
     handler->length = 0;
-    handler->next_char = 0;
+    handler->cursor = 0;
+    handler->prev_length = 0;
+    handler->prev_cursor = 0;
+    handler->dirty = false;
     handler->buffer = input_buffer;
+    handler->history_prev = NULL;
+    handler->history_next = NULL;
+    handler->history_ctx = NULL;
+}
+
+void input_handler_set_history(input_handler_t* handler, const char* (*history_prev)(void* ctx, const char* current),
+                               const char* (*history_next)(void* ctx), void* history_ctx) {
+    handler->history_prev = history_prev;
+    handler->history_next = history_next;
+    handler->history_ctx = history_ctx;
 }
 
 void input_handler_begin(input_handler_t* handler, expr_node_t* prompt_expr, uint8_t var_slot, uint16_t line_number,
@@ -28,7 +53,10 @@ void input_handler_begin(input_handler_t* handler, expr_node_t* prompt_expr, uin
     handler->started = true;
     handler->finished = false;
     handler->length = 0;
-    handler->next_char = 0;
+    handler->cursor = 0;
+    handler->prev_length = 0;
+    handler->prev_cursor = 0;
+    handler->dirty = false;
     handler->var_slot = var_slot;
     handler->line_number = line_number;
     handler->symbols = symbols;
@@ -37,8 +65,9 @@ void input_handler_begin(input_handler_t* handler, expr_node_t* prompt_expr, uin
     handler->prompt_evaluated = false;
     handler->prompt_printed = false;
 
-    handler->cursor_blink = false;
-    handler->cursor_blink_time = 0;
+    handler->start_x = 0;
+    handler->start_y = 0;
+    handler->last_btn_ms = 0;
     memset(handler->buffer, 0, BASIC_MAX_INPUT_LEN);
 }
 
@@ -66,61 +95,107 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
         return SUCCESS();
     }
 
-    if (handler->next_char != 0) {
-        // previous character not printed yet
+    if (!handler->prompt_printed) {
         return SUCCESS();
     }
 
     uint16_t k = prg32_read_key();
-    if (k == 0 || k & PRG32_KEY_MOD_CTRL || k & PRG32_KEY_MOD_ALT) {
-        // no input read, or input with modifiers, just yielding
-        return SUCCESS();
-    }
+    if (k != 0) {
+        if (k & PRG32_KEY_MOD_CTRL || k & PRG32_KEY_MOD_ALT) {
+            return SUCCESS();
+        }
 
-    if (k == 0xa || k == 0xd) {
-        // completed the input
-        char* s = arena_alloc(handler->length + 1);
-        if (s == NULL) {
+        if (k == 0xa || k == 0xd) {
+            // completed the input
+            char* s = arena_alloc(handler->length + 1);
+            if (s == NULL) {
+                handler->started = false;
+                return ERROR_AT_LINE(handler->line_number, "OUT OF MEMORY");
+            }
+            memset(s, 0, handler->length + 1);
+            memcpy(s, handler->buffer, handler->length);
+            handler->symbols[handler->var_slot].val.type = VAL_STR;
+            handler->symbols[handler->var_slot].val.data.str_val = s;
+            handler->finished = true;
+            return SUCCESS();
+        }
+
+        if (k == '\b') {
+            if (handler->cursor > 0) {
+                memmove(handler->buffer + handler->cursor - 1, handler->buffer + handler->cursor,
+                        handler->length - handler->cursor);
+                handler->length--;
+                handler->cursor--;
+                handler->buffer[handler->length] = '\0';
+                handler->dirty = true;
+            }
+            return SUCCESS();
+        }
+
+        if (k == 127) {
+            if (handler->cursor < handler->length) {
+                memmove(handler->buffer + handler->cursor, handler->buffer + handler->cursor + 1,
+                        handler->length - handler->cursor - 1);
+                handler->length--;
+                handler->buffer[handler->length] = '\0';
+                handler->dirty = true;
+            }
+            return SUCCESS();
+        }
+
+        if (!isprint(k)) {
+            return SUCCESS();
+        }
+
+        if (handler->length >= BASIC_MAX_INPUT_LEN - 1) {
             handler->started = false;
             return ERROR_AT_LINE(handler->line_number, "OUT OF MEMORY");
         }
-        memset(s, 0, handler->length + 1);
-        memcpy(s, handler->buffer, handler->length);
-        handler->symbols[handler->var_slot].val.type = VAL_STR;
-        handler->symbols[handler->var_slot].val.data.str_val = s;
-        handler->finished = true;
-        return SUCCESS();
-    }
 
-    if (!isprint(k) && k != '\b') {
-        return SUCCESS();
-    }
-
-    if (handler->length >= BASIC_MAX_INPUT_LEN) {
-        handler->started = false;
-        return ERROR_AT_LINE(handler->line_number, "OUT OF MEMORY");
-    }
-
-    if (k == '\b') {
-        if (handler->length > 0) {
-            handler->next_char = k;
-            handler->length--;
-        }
-    } else {
-        handler->next_char = k;
-        handler->buffer[handler->length] = handler->next_char;
+        memmove(handler->buffer + handler->cursor + 1, handler->buffer + handler->cursor,
+                handler->length - handler->cursor);
+        handler->buffer[handler->cursor] = (char)k;
         handler->length++;
+        handler->cursor++;
+        handler->buffer[handler->length] = '\0';
+        handler->dirty = true;
+        return SUCCESS();
+    }
+
+    uint32_t now = prg32_ticks_ms();
+    if (now - handler->last_btn_ms > 200) {
+        uint32_t btn = prg32_input_read();
+        if (btn & PRG32_BTN_LEFT) {
+            if (handler->cursor > 0) {
+                handler->cursor--;
+                handler->dirty = true;
+                handler->last_btn_ms = now;
+            }
+        } else if (btn & PRG32_BTN_RIGHT) {
+            if (handler->cursor < handler->length) {
+                handler->cursor++;
+                handler->dirty = true;
+                handler->last_btn_ms = now;
+            }
+        } else if ((btn & PRG32_BTN_UP) && handler->history_prev != NULL) {
+            const char* entry = handler->history_prev(handler->history_ctx, handler->buffer);
+            if (entry != NULL) {
+                input_replace_buffer(handler, entry);
+            }
+            handler->last_btn_ms = now;
+        } else if ((btn & PRG32_BTN_DOWN) && handler->history_next != NULL) {
+            const char* entry = handler->history_next(handler->history_ctx);
+            if (entry != NULL) {
+                input_replace_buffer(handler, entry);
+            }
+            handler->last_btn_ms = now;
+        }
     }
     return SUCCESS();
 }
 
 bool input_handler_draw(input_handler_t* handler) {
     if (!handler->started) {
-        return false;
-    }
-    if (handler->finished) {
-        console_print_nl();
-        handler->started = false;
         return false;
     }
 
@@ -136,39 +211,59 @@ bool input_handler_draw(input_handler_t* handler) {
             console_print_char(last_char);
         }
         arena_free(handler->prompt_string);
-        if (last_char != ' ') {
+        if (last_char != 0 && last_char != ' ' && last_char != '\n') {
             console_print_char(' ');
         }
+        console_get_cursor(&handler->start_x, &handler->start_y);
         handler->prompt_printed = true;
-        return true;
+        handler->dirty = true;
     }
 
-    uint32_t now = prg32_ticks_ms();
-    uint32_t delay = now - handler->cursor_blink_time;
-    bool blink = delay > 200;
-    if (blink && handler->cursor_blink) {
-        console_print_char('\b');
-        handler->cursor_blink = !handler->cursor_blink;
-        handler->cursor_blink_time = now;
-        blink = false;
-    }
+    if (handler->finished) {
+        int cur_off = handler->start_x + (int)handler->prev_cursor;
+        int cur_col = cur_off % PRG32_TEXT_COLS;
+        int cur_row = handler->start_y + (cur_off / PRG32_TEXT_COLS);
+        char cur_ch = (handler->prev_cursor < handler->length) ? handler->buffer[handler->prev_cursor] : ' ';
+        console_put_cell(cur_col, cur_row, cur_ch, false);
 
-    if (handler->next_char != 0) {
-        if (handler->cursor_blink) {
-            console_print_char('\b');
-            handler->cursor_blink = false;
-            handler->cursor_blink_time = now;
+        int end_off = handler->start_x + (int)handler->length;
+        int end_col = end_off % PRG32_TEXT_COLS;
+        int end_row = handler->start_y + (end_off / PRG32_TEXT_COLS);
+        if (end_row >= PRG32_TEXT_ROWS) {
+            console_scroll_lines(end_row - PRG32_TEXT_ROWS + 1);
+            end_row = PRG32_TEXT_ROWS - 1;
         }
-        console_print_char(handler->next_char);
-        handler->next_char = 0;
+        console_set_cursor(end_col, end_row);
+        console_print_nl();
+        handler->started = false;
+        return false;
     }
 
-    if (blink) {
-        if (!handler->cursor_blink) {
-            console_print_char('_');
+    if (handler->dirty) {
+        uint16_t max_pos = (handler->length > handler->prev_length) ? handler->length : handler->prev_length;
+        int max_off = handler->start_x + (int)max_pos;
+        int max_row = handler->start_y + (max_off / PRG32_TEXT_COLS);
+        if (max_row >= PRG32_TEXT_ROWS) {
+            int scroll = max_row - PRG32_TEXT_ROWS + 1;
+            console_scroll_lines(scroll);
+            handler->start_y -= scroll;
+            if (handler->start_y < 0) {
+                handler->start_y = 0;
+            }
         }
-        handler->cursor_blink = !handler->cursor_blink;
-        handler->cursor_blink_time = now;
+
+        for (uint16_t i = 0; i <= max_pos; i++) {
+            int off = handler->start_x + (int)i;
+            int col = off % PRG32_TEXT_COLS;
+            int row = handler->start_y + (off / PRG32_TEXT_COLS);
+            char ch = (i < handler->length) ? handler->buffer[i] : ' ';
+            bool is_cur = (i == handler->cursor);
+            console_put_cell(col, row, ch, is_cur);
+        }
+
+        handler->prev_length = handler->length;
+        handler->prev_cursor = handler->cursor;
+        handler->dirty = false;
     }
 
     return true;

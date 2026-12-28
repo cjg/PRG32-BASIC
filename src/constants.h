@@ -40,7 +40,9 @@ extern const char kw_pool[];
 #define COL_BAND_FG 0xFFFF /* White text on status band */
 #define COL_BAND_BG 0x3010 /* Rich purple status band */
 
-#define COL_BG 0x200B /* Deep royal/indigo purple */
-#define COL_FG 0xFFFF /* White text */
+#define COL_BG 0x200B     /* Deep royal/indigo purple */
+#define COL_FG 0xFFFF     /* White text */
+#define COL_CUR_FG 0x200B /* Deep purple text inside cursor block */
+#define COL_CUR_BG 0xF950 /* Signature neon pink cursor block */
 
 error_t fs_error(int error_code);

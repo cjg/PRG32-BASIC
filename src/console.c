@@ -16,13 +16,15 @@ static char g_text[PRG32_TEXT_ROWS][PRG32_TEXT_COLS];
 static int g_cx = 0;
 static int g_cy = 0;
 
-static void console_redraw_char(int x, int y) {
+static void console_redraw_char_styled(int x, int y, uint16_t fg, uint16_t bg) {
     if ((unsigned)x >= PRG32_TEXT_COLS || (unsigned)y >= PRG32_TEXT_ROWS) {
         return;
     }
     char s[2] = {g_text[y][x], 0};
-    gfx_text8_immediate(x * 8, y * 8, s, COL_FG, COL_BG);
+    gfx_text8_immediate(x * 8, y * 8, s, fg, bg);
 }
+
+static void console_redraw_char(int x, int y) { console_redraw_char_styled(x, y, COL_FG, COL_BG); }
 
 static void console_redraw_all(void) {
     for (int y = 0; y < PRG32_TEXT_ROWS; ++y) {
@@ -37,6 +39,52 @@ static void console_scroll(void) {
     memset(g_text[PRG32_TEXT_ROWS - 1], ' ', PRG32_TEXT_COLS);
     g_cy = PRG32_TEXT_ROWS - 1;
     console_redraw_all();
+}
+
+void console_get_cursor(int* x, int* y) {
+    if (x) *x = g_cx;
+    if (y) *y = g_cy;
+}
+
+void console_set_cursor(int x, int y) {
+    if (x < 0) x = 0;
+    if (x >= PRG32_TEXT_COLS) x = PRG32_TEXT_COLS - 1;
+    if (y < 0) y = 0;
+    if (y >= PRG32_TEXT_ROWS) y = PRG32_TEXT_ROWS - 1;
+    g_cx = x;
+    g_cy = y;
+}
+
+void console_scroll_lines(int lines) {
+    if (lines <= 0) {
+        return;
+    }
+    if (lines >= PRG32_TEXT_ROWS) {
+        console_clear();
+        return;
+    }
+    memmove(g_text[0], g_text[lines], (PRG32_TEXT_ROWS - lines) * PRG32_TEXT_COLS);
+    memset(g_text[PRG32_TEXT_ROWS - lines], ' ', lines * PRG32_TEXT_COLS);
+    g_cy -= lines;
+    if (g_cy < 0) {
+        g_cy = 0;
+    }
+    console_redraw_all();
+}
+
+void console_put_cell(int x, int y, char c, bool is_cursor) {
+    if ((unsigned)x >= PRG32_TEXT_COLS || (unsigned)y >= PRG32_TEXT_ROWS) {
+        return;
+    }
+    if (c < 32 || c > 126) {
+        c = '?';
+    }
+    g_text[y][x] = c;
+    if (is_cursor) {
+        console_redraw_char_styled(x, y, COL_CUR_FG, COL_CUR_BG);
+    } else {
+        console_redraw_char_styled(x, y, COL_FG, COL_BG);
+    }
 }
 
 void console_reset(void) {
