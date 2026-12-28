@@ -5,18 +5,19 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>PRG32-BASIC</title>
         <style>
-            /* Derived from src/constants.h: COL_BG=#21005a, COL_BAND_BG=#310084 */
+            /* Derived from src/constants.h: COL_BG=#080073, COL_SHELL_BAND_BG=#1800ad, COL_CUR_BG=#ff2884, ED_COL_BG=#005121, ED_COL_BAND_BG=#008239 */
             :root {
-                --bg: #120030;
-                --surface: #180040;
-                --row-hover: #21005a;
-                --line: #3a1a78;
-                --line-soft: #290e5c;
-                --text: #eae6f2;
-                --muted: #9b8bb8;
+                --bg: #040040;
+                --surface: #060059;
+                --row-hover: #080073;
+                --line: #24249c;
+                --line-soft: #141470;
+                --text: #e6eaf7;
+                --muted: #8f9bd6;
                 --accent: #ffffff;
-                --warn: #e8c366;
-                --danger: #e57a8a;
+                --cursor: #ff2884;
+                --warn: #ffe866;
+                --danger: #ff6b8b;
             }
 
             * {
@@ -117,12 +118,12 @@
                 image-rendering: pixelated;
                 image-rendering: crisp-edges;
                 border: 1px solid var(--line);
-                background: #21005a;
+                background: #080073;
                 outline: none;
             }
 
             #screen:focus {
-                border-color: #6b43b8;
+                border-color: var(--cursor);
             }
 
             .key-hint {
@@ -149,7 +150,7 @@
 
             button:hover,
             .file-btn:hover {
-                color: var(--accent);
+                color: var(--cursor);
                 text-decoration: underline;
                 text-underline-offset: 3px;
             }
@@ -165,7 +166,7 @@
             }
 
             a:hover {
-                color: #d6c4ff;
+                color: #b8c4ff;
             }
 
             #upload-input {
@@ -179,8 +180,8 @@
                 right: 0;
                 bottom: 0;
                 width: min(360px, 100vw);
-                background: var(--surface);
-                border-left: 1px solid var(--line);
+                background: #003816;
+                border-left: 1px solid #008239;
                 display: flex;
                 flex-direction: column;
                 transform: translateX(100%);
@@ -197,7 +198,9 @@
                 align-items: center;
                 justify-content: space-between;
                 padding: 12px 14px;
-                border-bottom: 1px solid var(--line);
+                background: #008239;
+                border-bottom: 1px solid #008239;
+                color: var(--accent);
                 font-size: 11px;
                 letter-spacing: 0.06em;
                 text-transform: uppercase;
@@ -208,7 +211,7 @@
                 align-items: center;
                 gap: 16px;
                 padding: 10px 14px;
-                border-bottom: 1px solid var(--line);
+                border-bottom: 1px solid #00662c;
             }
 
             .fs-notice {
@@ -220,7 +223,7 @@
 
             .fs-notice:not(:empty) {
                 padding: 8px 14px;
-                border-bottom: 1px solid var(--line);
+                border-bottom: 1px solid #00662c;
             }
 
             .file-table {
@@ -235,9 +238,9 @@
                 font-size: 10px;
                 letter-spacing: 0.08em;
                 text-transform: uppercase;
-                color: var(--muted);
+                color: #85bfa0;
                 padding: 8px 14px;
-                border-bottom: 1px solid var(--line);
+                border-bottom: 1px solid #00662c;
             }
 
             .file-table th.num,
@@ -245,7 +248,7 @@
                 text-align: right;
                 width: 66px;
                 white-space: nowrap;
-                color: var(--muted);
+                color: #85bfa0;
             }
 
             .file-table th.ops,
@@ -262,7 +265,7 @@
 
             .file-table td {
                 padding: 7px 14px;
-                border-bottom: 1px solid var(--line-soft);
+                border-bottom: 1px solid #00471e;
                 font-size: 12px;
                 vertical-align: middle;
             }
@@ -274,7 +277,7 @@
             }
 
             .file-table tr:hover td {
-                background: var(--row-hover);
+                background: #005121;
             }
 
             .file-table td.ops button {
@@ -282,11 +285,11 @@
                 align-items: center;
                 justify-content: center;
                 padding: 2px;
-                color: var(--muted);
+                color: #85bfa0;
             }
 
             .file-table td.ops button:hover {
-                color: var(--accent);
+                color: var(--cursor);
                 text-decoration: none;
             }
 
@@ -306,14 +309,14 @@
 
             .file-empty {
                 padding: 20px 14px;
-                color: var(--muted);
+                color: #85bfa0;
                 font-size: 11px;
             }
 
             .drawer-foot {
                 padding: 10px 14px;
-                border-top: 1px solid var(--line);
-                color: var(--muted);
+                border-top: 1px solid #00662c;
+                color: #85bfa0;
                 font-size: 11px;
                 display: flex;
                 justify-content: space-between;
@@ -339,7 +342,7 @@
                 justify-content: space-between;
                 padding: 12px 16px;
                 border-bottom: 1px solid var(--line);
-                background: #310084;
+                background: #1800ad;
                 color: var(--accent);
                 font-size: 11px;
                 letter-spacing: 0.08em;
@@ -888,7 +891,9 @@
                             e.key === "Tab" ||
                             e.key === " " ||
                             (e.ctrlKey &&
-                                ["s", "S", "k", "K", "q", "Q"].includes(e.key))
+                                ["o", "x", "g", "k", "a", "e", "y", "v"].includes(
+                                    e.key.toLowerCase(),
+                                ))
                         ) {
                             e.preventDefault();
                         }
