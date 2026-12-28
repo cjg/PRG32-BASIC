@@ -55,6 +55,7 @@ typedef struct {
 
     bool dirty;
     bool insert_mode;
+    bool show_help;
 
     bool exit;
 } editor_t;
@@ -203,6 +204,37 @@ static void ed_handle_backspace(editor_t* ed) {
     }
 }
 
+static void ed_move_home(editor_t* ed) {
+    size_t pos = ed->gap_start;
+    while (pos > 0 && ed->buf[pos - 1] != '\n') {
+        pos--;
+    }
+    ed_move_gap(ed, pos);
+}
+
+static void ed_move_end(editor_t* ed) {
+    size_t total = ed_buf_text_len(ed);
+    size_t pos = ed->gap_start;
+    while (pos < total && ed_buf_char_at(ed, pos) != '\n') {
+        pos++;
+    }
+    ed_move_gap(ed, pos);
+}
+
+static void ed_delete_line(editor_t* ed) {
+    while (ed->gap_start > 0 && ed->buf[ed->gap_start - 1] != '\n') {
+        ed->gap_start--;
+    }
+    while (ed->gap_end < ed->cap && ed->buf[ed->gap_end] != '\n') {
+        ed->gap_end++;
+    }
+    if (ed->gap_end < ed->cap && ed->buf[ed->gap_end] == '\n') {
+        ed->gap_end++;
+    }
+    ed->dirty = true;
+    ed->err_row = -1;
+}
+
 static error_t ed_update(void* ptr) {
     editor_t* ed = (editor_t*)ptr;
     // debounce prg32_input_read()
@@ -210,14 +242,36 @@ static error_t ed_update(void* ptr) {
     uint32_t now = prg32_ticks_ms();
 
     uint16_t key = prg32_read_key();
+    if (ed->show_help) {
+        if (key != 0) {
+            ed->show_help = false;
+        }
+        return SUCCESS();
+    }
+
     if (key != 0) {
         if (key & PRG32_KEY_MOD_CTRL) {
             key = key & 0xFF;
             if (key == 'x' || key == 'X') {
                 ed->exit = true;
-            }
-
-            if (key == 'o' || key == 'O') {
+            } else if (key == 'g' || key == 'G') {
+                ed->show_help = true;
+            } else if (key == 'a' || key == 'A') {
+                ed_move_home(ed);
+                goto sync;
+            } else if (key == 'e' || key == 'E') {
+                ed_move_end(ed);
+                goto sync;
+            } else if (key == 'y' || key == 'Y') {
+                ed_move_vertical(ed, -ED_ROWS);
+                goto sync;
+            } else if (key == 'v' || key == 'V') {
+                ed_move_vertical(ed, ED_ROWS);
+                goto sync;
+            } else if (key == 'k' || key == 'K') {
+                ed_delete_line(ed);
+                goto sync;
+            } else if (key == 'o' || key == 'O') {
                 int fd = prg32_sd_open(ed->filename, PRG32_SD_WRITE);
                 if (fd < 0) {
                     return fs_error(fd);
@@ -401,8 +455,44 @@ static char* ed_append_string(char* dst, const char* src) {
     return dst;
 }
 
+static void ed_draw_help_row(int row, const char* key, const char* desc) {
+    int y = 40 + row * 16;
+    prg32_gfx_text8(16, y, key, ED_COL_KW, ED_COL_BG);
+    prg32_gfx_text8(80, y, desc, ED_COL_FG, ED_COL_BG);
+}
+
+static void ed_draw_help(void) {
+    gfx_clear(ED_COL_BG);
+    gfx_flush();
+    prg32_gfx_text8(16, 16, "EDDIE - KEYBOARD SHORTCUTS", ED_COL_KW, ED_COL_BG);
+
+    ed_draw_help_row(0, "^G", "Show this help");
+    ed_draw_help_row(1, "^O", "Save file");
+    ed_draw_help_row(2, "^X", "Exit editor");
+    ed_draw_help_row(3, "^K", "Delete current line");
+    ed_draw_help_row(4, "^A", "Start of line (Home)");
+    ed_draw_help_row(5, "^E", "End of line (End)");
+    ed_draw_help_row(6, "^Y", "Page Up");
+    ed_draw_help_row(7, "^V", "Page Down");
+    ed_draw_help_row(8, "Arrows", "Move cursor");
+
+    prg32_gfx_text8(16, 184, "Press any key to return...", ED_COL_NUM, ED_COL_BG);
+
+    prg32_band_set_mode(0, PRG32_BAND_MODE_CUSTOM);
+    prg32_band_set_mode(1, PRG32_BAND_MODE_CUSTOM);
+    prg32_band_set_colors(0, ED_COL_BAND_FG, ED_COL_BAND_BG);
+    prg32_band_set_text(0, "EDDIE | HELP");
+    prg32_band_set_colors(1, ED_COL_BAND_FG, ED_COL_BAND_BG);
+    prg32_band_set_text(1, "PRESS ANY KEY TO CLOSE HELP");
+}
+
 static error_t ed_draw(void* ptr) {
     editor_t* ed = (editor_t*)ptr;
+
+    if (ed->show_help) {
+        ed_draw_help();
+        return SUCCESS();
+    }
 
     size_t total = ed_buf_text_len(ed);
     size_t pos = ed_find_line_start(ed, ed->row_off);
@@ -488,7 +578,7 @@ static error_t ed_draw(void* ptr) {
     prg32_band_set_text(0, top_band);
 
     prg32_band_set_colors(1, ED_COL_BAND_FG, ED_COL_BAND_BG);
-    prg32_band_set_text(1, "EDDIE | ^O:SAVE  ^K:DELLN  ^X:EXIT");
+    prg32_band_set_text(1, "EDDIE | ^G:HELP  ^O:SAVE  ^X:EXIT");
 
     return SUCCESS();
 }
