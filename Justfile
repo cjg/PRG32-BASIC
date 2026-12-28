@@ -18,10 +18,6 @@ run type="web": (build type)
     #!/usr/bin/env bash
     set -eu
     python3 -m http.server 8000 -d build-web
-    
-build-cartridge: ensure-prg32-env
-    mkdir -p {{ build_dir }}
-    {{ python_exe }} -u {{ source_dir }}/hacks/build-cartridge.py {{ source_dir }} {{ build_dir }}
 
 upload-cartridge: (build "device")
     {{ python_exe }} -u {{ source_dir }}/hacks/upload-cartridge.py "{{ build_dir }}-device"

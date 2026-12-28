@@ -37,12 +37,14 @@ extern const char kw_pool[];
 
 #define KEYWORD_TEXT(kw) ((const char*)&kw_pool[kw_offsets[(kw)]])
 
-#define COL_BAND_FG 0xFFFF /* White text on status band */
-#define COL_BAND_BG 0x3010 /* Rich purple status band */
+#define COL_BAND_FG 0xFFFF       /* White text on status band */
+#define COL_BAND_BG 0x3010       /* Rich purple status band (Editor) */
+#define COL_SHELL_BAND_BG 0x1815 /* Royal blue status band (Shell) */
 
-#define COL_BG 0x200B     /* Deep royal/indigo purple */
+#define COL_BG 0x080E     /* C64-inspired deep navy/indigo */
+#define ED_COL_BG 0x0284  /* Retro deep emerald green (Editor) */
 #define COL_FG 0xFFFF     /* White text */
-#define COL_CUR_FG 0x200B /* Deep purple text inside cursor block */
+#define COL_CUR_FG COL_BG /* Deep navy text inside cursor block */
 #define COL_CUR_BG 0xF950 /* Signature neon pink cursor block */
 
 error_t fs_error(int error_code);

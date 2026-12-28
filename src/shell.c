@@ -33,8 +33,8 @@ typedef struct {
 static void shell_set_bands(void) {
     prg32_band_set_mode(0, PRG32_BAND_MODE_CUSTOM);
     prg32_band_set_mode(1, PRG32_BAND_MODE_CUSTOM);
-    prg32_band_set_colors(0, COL_BAND_FG, COL_BAND_BG);
-    prg32_band_set_colors(1, COL_BAND_FG, COL_BAND_BG);
+    prg32_band_set_colors(0, COL_BAND_FG, COL_SHELL_BAND_BG);
+    prg32_band_set_colors(1, COL_BAND_FG, COL_SHELL_BAND_BG);
     prg32_band_set_text(0, "PRG32-BASIC | READY");
     prg32_band_set_text(1, "SHELL | DIR  RUN <F>  EDIT <F>");
 }
@@ -332,8 +332,8 @@ void shell_draw(shell_t* shell) {
     if (shell->current_command != NULL) {
         prg32_band_set_mode(0, PRG32_BAND_MODE_CUSTOM);
         prg32_band_set_mode(1, PRG32_BAND_MODE_DEBUG);
-        prg32_band_set_colors(0, COL_BAND_FG, COL_BAND_BG);
-        prg32_band_set_colors(1, COL_BAND_FG, COL_BAND_BG);
+        prg32_band_set_colors(0, COL_BAND_FG, COL_SHELL_BAND_BG);
+        prg32_band_set_colors(1, COL_BAND_FG, COL_SHELL_BAND_BG);
         prg32_band_set_text(0, "PRG32-BASIC | RUNNING");
         // run the command if it is set
         shell->err = shell->current_command->draw(shell->current_command);

@@ -67,7 +67,8 @@ void input_handler_begin(input_handler_t* handler, expr_node_t* prompt_expr, uin
 
     handler->start_x = 0;
     handler->start_y = 0;
-    handler->last_btn_ms = 0;
+    handler->prev_btn = 0;
+    handler->suppress_btn_until_ms = 0;
     memset(handler->buffer, 0, BASIC_MAX_INPUT_LEN);
 }
 
@@ -100,7 +101,15 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
     }
 
     uint16_t k = prg32_read_key();
+    uint32_t btn = prg32_input_read();
+    uint32_t now = prg32_ticks_ms();
+    uint32_t released = handler->prev_btn & ~btn;
+    handler->prev_btn = btn;
+
     if (k != 0) {
+        handler->prev_btn = 0;
+        handler->suppress_btn_until_ms = now + 100;
+
         if (k & PRG32_KEY_MOD_CTRL || k & PRG32_KEY_MOD_ALT) {
             return SUCCESS();
         }
@@ -162,33 +171,32 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
         return SUCCESS();
     }
 
-    uint32_t now = prg32_ticks_ms();
-    if (now - handler->last_btn_ms > 200) {
-        uint32_t btn = prg32_input_read();
-        if (btn & PRG32_BTN_LEFT) {
-            if (handler->cursor > 0) {
-                handler->cursor--;
-                handler->dirty = true;
-                handler->last_btn_ms = now;
-            }
-        } else if (btn & PRG32_BTN_RIGHT) {
-            if (handler->cursor < handler->length) {
-                handler->cursor++;
-                handler->dirty = true;
-                handler->last_btn_ms = now;
-            }
-        } else if ((btn & PRG32_BTN_UP) && handler->history_prev != NULL) {
-            const char* entry = handler->history_prev(handler->history_ctx, handler->buffer);
-            if (entry != NULL) {
-                input_replace_buffer(handler, entry);
-            }
-            handler->last_btn_ms = now;
-        } else if ((btn & PRG32_BTN_DOWN) && handler->history_next != NULL) {
-            const char* entry = handler->history_next(handler->history_ctx);
-            if (entry != NULL) {
-                input_replace_buffer(handler, entry);
-            }
-            handler->last_btn_ms = now;
+    // trigger arrow actions only on button release when no key event fired
+    // recently, so typing W/A/S/D doesn't move the cursor or history even if
+    // prg32_input_read() lags behind prg32_read_key()
+    if ((int32_t)(now - handler->suppress_btn_until_ms) < 0) {
+        handler->prev_btn = 0;
+        return SUCCESS();
+    }
+    if (released & PRG32_BTN_LEFT) {
+        if (handler->cursor > 0) {
+            handler->cursor--;
+            handler->dirty = true;
+        }
+    } else if (released & PRG32_BTN_RIGHT) {
+        if (handler->cursor < handler->length) {
+            handler->cursor++;
+            handler->dirty = true;
+        }
+    } else if ((released & PRG32_BTN_UP) && handler->history_prev != NULL) {
+        const char* entry = handler->history_prev(handler->history_ctx, handler->buffer);
+        if (entry != NULL) {
+            input_replace_buffer(handler, entry);
+        }
+    } else if ((released & PRG32_BTN_DOWN) && handler->history_next != NULL) {
+        const char* entry = handler->history_next(handler->history_ctx);
+        if (entry != NULL) {
+            input_replace_buffer(handler, entry);
         }
     }
     return SUCCESS();

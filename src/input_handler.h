@@ -41,7 +41,8 @@ typedef struct {
 
     int start_x;
     int start_y;
-    uint32_t last_btn_ms;
+    uint32_t prev_btn;
+    uint32_t suppress_btn_until_ms;
 
     const char* (*history_prev)(void* ctx, const char* current);
     const char* (*history_next)(void* ctx);

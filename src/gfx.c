@@ -16,7 +16,7 @@
 #include "expression.h"
 #include "math_p4.h"
 
-static const uint16_t palette16_rgb565[18] = {
+static const uint16_t palette16_rgb565[] = {
         0x0000, /*  0: Black         */
         0x0015, /*  1: Blue          */
         0x0540, /*  2: Green         */
@@ -34,17 +34,20 @@ static const uint16_t palette16_rgb565[18] = {
         0xFFEA, /* 14: Yellow        */
         0xFFFF  /* 15: White         */,
         COL_FG,
-        COL_BG
+        COL_BG,
+        COL_CUR_BG,
+        ED_COL_BG
 };
+#define PALETTE_COUNT ((uint16_t)(sizeof(palette16_rgb565) / sizeof(palette16_rgb565[0])))
 
 #if defined(PRG32_HOST_SIM) || defined(PRG32_WASM)
 #define COLOR_FROM_PALETTE(c) (((c) >= 0 && (c) < 16) ? palette16_rgb565[(c)] : (c))
 #else
 static uint8_t color_to_palette_index(int32_t c) {
-    if (c >= 0 && c < 18) {
+    if (c >= 0 && c < PALETTE_COUNT) {
         return (uint8_t)c;
     }
-    for (int i = 0; i < 18; i++) {
+    for (int i = 0; i < PALETTE_COUNT; i++) {
         if (palette16_rgb565[i] == (uint16_t)c) {
             return (uint8_t)i;
         }
@@ -221,7 +224,7 @@ void gfx_flush() {
             .width = PRG32_GAME_W,
             .height = PRG32_GAME_H,
             .frame_count = 1,
-            .palette_count = 18,
+            .palette_count = PALETTE_COUNT,
             .bits_per_pixel = 8 * sizeof(FB_TYPE),
             .transparent_index = -1,
     };
@@ -567,7 +570,7 @@ void gfx_text8_immediate(int x, int y, const char* s, uint16_t fg, uint16_t bg) 
             .width = 8,
             .height = 8,
             .frame_count = 1,
-            .palette_count = 18,
+            .palette_count = PALETTE_COUNT,
             .bits_per_pixel = 8 * sizeof(FB_TYPE),
             .transparent_index = -1,
     };

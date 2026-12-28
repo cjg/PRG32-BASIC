@@ -25,16 +25,17 @@
 #define ED_GLYPH_H 8
 #define ED_MAX_LINE_LEN 160
 
-// PRG32-inspired palette
-#define ED_COL_BG 0x200B     /* Deep royal/indigo purple */
-#define ED_COL_FG 0xFFFF     /* Crisp white code text */
-#define ED_COL_KW 0xF950     /* Signature hot/neon pink for BASIC keywords */
-#define ED_COL_NUM 0x07FF    /* Bright cyan for numbers & line refs */
-#define ED_COL_STR 0x07E0    /* Neon green for string literals */
-#define ED_COL_REM 0xC4DF    /* Soft lilac-pink for comments */
-#define ED_COL_CUR_FG COL_CUR_FG /* Deep purple text inside cursor block */
-#define ED_COL_CUR_BG COL_CUR_BG /* Signature neon pink cursor block */
-#define ED_COL_ERR_BG 0x8000 /* Dark crimson highlight for error lines */
+// Retro Emerald Green palette (ED_COL_BG is in constants.h)
+#define ED_COL_FG 0xFFFF      /* Crisp white code text */
+#define ED_COL_KW 0xFFEA      /* CGA yellow for BASIC keywords */
+#define ED_COL_NUM 0x57FF     /* CGA light cyan for numbers */
+#define ED_COL_STR 0xFABF     /* CGA light magenta for string literals */
+#define ED_COL_REM 0xAD55     /* CGA light gray for comments */
+#define ED_COL_CUR_FG 0x0000  /* Black text inside cursor block */
+#define ED_COL_CUR_BG 0xFFEA  /* CGA yellow cursor block */
+#define ED_COL_BAND_FG 0xFFFF /* White text on status band */
+#define ED_COL_BAND_BG 0x0407 /* Brighter emerald status band */
+#define ED_COL_ERR_BG 0xA800  /* CGA red highlight for error lines */
 
 typedef struct {
     SHELL_COMMAND;
@@ -212,11 +213,11 @@ static error_t ed_update(void* ptr) {
     if (key != 0) {
         if (key & PRG32_KEY_MOD_CTRL) {
             key = key & 0xFF;
-            if (key == 'q' || key == 'Q') {
+            if (key == 'x' || key == 'X') {
                 ed->exit = true;
             }
 
-            if (key == 's' || key == 'S') {
+            if (key == 'o' || key == 'O') {
                 int fd = prg32_sd_open(ed->filename, PRG32_SD_WRITE);
                 if (fd < 0) {
                     return fs_error(fd);
@@ -483,11 +484,11 @@ static error_t ed_draw(void* ptr) {
     prg32_band_set_mode(0, PRG32_BAND_MODE_CUSTOM);
     prg32_band_set_mode(1, PRG32_BAND_MODE_CUSTOM);
 
-    prg32_band_set_colors(0, COL_BAND_FG, COL_BAND_BG);
+    prg32_band_set_colors(0, ED_COL_BAND_FG, ED_COL_BAND_BG);
     prg32_band_set_text(0, top_band);
 
-    prg32_band_set_colors(1, COL_BAND_FG, COL_BAND_BG);
-    prg32_band_set_text(1, "EDDIE | ^S:SAVE  ^K:DELLN  ^Q:EXIT");
+    prg32_band_set_colors(1, ED_COL_BAND_FG, ED_COL_BAND_BG);
+    prg32_band_set_text(1, "EDDIE | ^O:SAVE  ^K:DELLN  ^X:EXIT");
 
     return SUCCESS();
 }
@@ -507,6 +508,7 @@ error_t editor_new(shell_command_t** out_editor, const char* filename) {
     if (editor == NULL) {
         return ERROR_AT_LINE(0, "OUT OF MEMORY");
     }
+    memset(editor, 0, sizeof(editor_t));
 
     prg32_debug("Editing file '%s'", filename);
 
@@ -535,11 +537,12 @@ error_t editor_new(shell_command_t** out_editor, const char* filename) {
             return fs_error(read);
         } else {
             editor->gap_start = read;
-            ed_sync_view(editor);
         }
     }
 
     editor->gap_end = editor->cap;
+    ed_move_gap(editor, 0);
+    ed_sync_view(editor);
     editor->err_row = -1;
     editor->insert_mode = true;
     editor->exit = false;

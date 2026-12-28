@@ -23,8 +23,8 @@ void basic_init() {
     gfx_init();
     arena_init();
     shell_init(&shell, exit_funct);
-    prg32_band_set_colors(0, COL_BAND_FG, COL_BAND_BG);
-    prg32_band_set_colors(1, COL_BAND_FG, COL_BAND_BG);
+    prg32_band_set_colors(0, COL_BAND_FG, COL_SHELL_BAND_BG);
+    prg32_band_set_colors(1, COL_BAND_FG, COL_SHELL_BAND_BG);
     prg32_band_set_mode(0, PRG32_BAND_MODE_CUSTOM);
     prg32_band_set_mode(1, PRG32_BAND_MODE_CUSTOM);
     prg32_band_set_text(0, "PRG32-BASIC | READY");
