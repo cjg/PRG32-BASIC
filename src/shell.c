@@ -5,6 +5,7 @@
 #include "shell.h"
 
 #include <prg32.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -108,6 +109,7 @@ static void reset(shell_t* shell) {
     }
 
     arena_reset();
+    basic_clear_keys();
     shell->history_index = shell->history_count;
     shell->prompt.data.str_val = arena_strdup("READY.\n");
     input_handler_begin(&shell->input_handler, &shell->prompt, 0, 0, &shell->command);

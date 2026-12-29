@@ -45,4 +45,8 @@ void basic_update();
 //
 void basic_draw();
 
+uint16_t basic_read_key(void);
+bool basic_check_break(void);
+void basic_clear_keys(void);
+
 #endif  // PRG32_BASIC_BASIC_RT_H

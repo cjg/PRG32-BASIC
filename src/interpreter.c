@@ -90,6 +90,12 @@ error_t interpreter_update(interpreter_t* interpreter) {
         latest_report = now;
     }
 
+    if (basic_check_break()) {
+        uint16_t line = (interpreter->program_counter != NULL) ? interpreter->program_counter->line_number : 0;
+        prg32_debug("BREAK");
+        return ERROR_AT_LINE(line, "BREAK");
+    }
+
     bool handling_input = false;
     error_t err = input_handler_update(&interpreter->input_handler, &handling_input);
     if (err.is_error) {
@@ -329,8 +335,8 @@ error_t interpreter_new(interpreter_t** out_interpreter) {
         return ERROR_AT_LINE(0, "OUT OF MEMORY");
     }
     interpreter_init(interpreter);
-    shell_command_init((shell_command_t*)interpreter, (is_done_func)is_done, (draw_func)interpreter_draw,
-                       (update_func)interpreter_update, (finalize_func)interpreter_finalize, (error_tag_func)error_tag);
+    shell_command_init((shell_command_t*)interpreter, (is_done_func)is_done, (update_func)interpreter_update,
+                       (draw_func)interpreter_draw, (finalize_func)interpreter_finalize, (error_tag_func)error_tag);
     *out_interpreter = interpreter;
     interpreter->draw_commands = list_create();
     return SUCCESS();

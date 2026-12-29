@@ -100,7 +100,7 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
         return SUCCESS();
     }
 
-    uint16_t k = prg32_read_key();
+    uint16_t k = basic_read_key();
     uint32_t btn = prg32_input_read();
     uint32_t now = prg32_ticks_ms();
     uint32_t released = handler->prev_btn & ~btn;

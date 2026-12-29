@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 #include "arena.h"
+#include "basic_rt.h"
 #include "ast.h"
 #include "basic_rt.h"
 #include "builtin.h"
@@ -283,7 +284,7 @@ static error_t eval_unary(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
 static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t* symbols) {
     (void)symbols;
     out_val->type = VAL_STR;
-    uint16_t k = prg32_read_key();
+    uint16_t k = basic_read_key();
 
     if (k == 0) {
         out_val->type = VAL_STR;
