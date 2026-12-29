@@ -41,6 +41,9 @@ typedef enum {
     TOKEN_KW_ELLIPSE,
     TOKEN_KW_WEND,
     TOKEN_KW_ARC,
+    TOKEN_KW_FUNCTION,
+    TOKEN_KW_RETURN,
+    TOKEN_KW_SHARED,
 
     /* Operators & Delimiters */
     TOKEN_ASSIGN,   /* = */

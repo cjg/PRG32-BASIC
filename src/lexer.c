@@ -47,8 +47,12 @@ static token_type_t get_keyword_type(const char* str, size_t len) {
         if (strncasecmp(str, "INKEY", 5) == 0) return TOKEN_KW_INKEY;
     } else if (len == 6) {
         if (strncasecmp(str, "CIRCLE", 6) == 0) return TOKEN_KW_CIRCLE;
+        if (strncasecmp(str, KEYWORD_TEXT(KW_RETURN), 6) == 0) return TOKEN_KW_RETURN;
+        if (strncasecmp(str, KEYWORD_TEXT(KW_SHARED), 6) == 0) return TOKEN_KW_SHARED;
     } else if (len == 7) {
         if (strncasecmp(str, KEYWORD_TEXT(KW_ELLIPSE), 7) == 0) return TOKEN_KW_ELLIPSE;
+    } else if (len == 8) {
+        if (strncasecmp(str, KEYWORD_TEXT(KW_FUNCTION), 8) == 0) return TOKEN_KW_FUNCTION;
     }
 
     return TOKEN_IDENTIFIER;
