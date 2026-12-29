@@ -26,7 +26,15 @@
     X(KW_ARC, "ARC", 71)           \
     X(KW_FUNCTION, "FUNCTION", 75) \
     X(KW_RETURN, "RETURN", 84)     \
-    X(KW_SHARED, "SHARED", 91)
+    X(KW_SHARED, "SHARED", 91)     \
+    X(KW_OR, "OR", 98)             \
+    X(KW_AND, "AND", 101)          \
+    X(KW_NOT, "NOT", 105)          \
+    X(KW_DIM, "DIM", 109)          \
+    X(KW_MOD, "MOD", 113)          \
+    X(KW_TEXT, "TEXT", 117)        \
+    X(KW_INKEY, "INKEY", 122)      \
+    X(KW_CIRCLE, "CIRCLE", 128)
 
 enum {
 #define KW_ENUM_ID(id, str, offset) id,
