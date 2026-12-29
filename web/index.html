@@ -4,20 +4,36 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>PRG32-BASIC</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap"
+            rel="stylesheet"
+        />
         <style>
-            /* Derived from src/constants.h: COL_BG=#080073, COL_SHELL_BAND_BG=#1800ad, COL_CUR_BG=#ff2884, ED_COL_BG=#005121, ED_COL_BAND_BG=#008239 */
+            /* Derived from src/constants.h: COL_BG=#080073, COL_SHELL_BAND_BG=#1800ad, COL_BAND_BG=#301070, COL_CUR_BG=#ff2884, ED_COL_BG=#005121, ED_COL_BAND_BG=#008239 */
             :root {
-                --bg: #040040;
-                --surface: #060059;
-                --row-hover: #080073;
-                --line: #24249c;
-                --line-soft: #141470;
-                --text: #e6eaf7;
-                --muted: #8f9bd6;
+                --bg: #07004d;
+                --bg-deep: #04002b;
+                --surface: #0d006b;
+                --row-hover: #1800ad;
+                --line: #4343d9;
+                --line-soft: #26269e;
+                --text: #f4f6ff;
+                --muted: #9eb0ff;
                 --accent: #ffffff;
+                --cyan: #38f2ff;
+                --green: #4dff9e;
                 --cursor: #ff2884;
                 --warn: #ffe866;
                 --danger: #ff6b8b;
+                --purple: #9d5cff;
+                --font-display:
+                    "Silkscreen", ui-monospace, SFMono-Regular, Menlo, Monaco,
+                    Consolas, monospace;
+                --font-mono:
+                    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+                    monospace;
             }
 
             * {
@@ -28,18 +44,34 @@
             body {
                 margin: 0;
                 height: 100%;
-                background: var(--bg);
+                background:
+                    radial-gradient(
+                        circle at 50% 0%,
+                        rgba(56, 242, 255, 0.12),
+                        transparent 55%
+                    ),
+                    radial-gradient(
+                        circle at 85% 90%,
+                        rgba(255, 40, 132, 0.12),
+                        transparent 50%
+                    ),
+                    repeating-linear-gradient(
+                        to bottom,
+                        rgba(255, 255, 255, 0.025) 0px,
+                        rgba(255, 255, 255, 0.025) 1px,
+                        transparent 1px,
+                        transparent 3px
+                    ),
+                    var(--bg);
                 color: var(--text);
-                font-family:
-                    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-                    monospace;
-                font-size: 12px;
+                font-family: var(--font-mono);
+                font-size: 15px;
             }
 
             body {
                 display: grid;
                 place-items: center;
-                padding: 20px 16px;
+                padding: 18px 16px;
                 overflow: hidden;
             }
 
@@ -48,7 +80,7 @@
                 display: flex;
                 flex-direction: column;
                 align-items: center;
-                gap: 10px;
+                gap: 12px;
                 width: min(960px, 100vw - 32px);
                 max-height: 100vh;
             }
@@ -56,39 +88,56 @@
             .title-block {
                 width: 100%;
                 display: flex;
-                align-items: baseline;
+                align-items: center;
                 justify-content: space-between;
                 gap: 16px;
                 flex-wrap: wrap;
-                padding-bottom: 6px;
-                border-bottom: 1px solid var(--line);
+                padding: 10px 14px;
+                background: linear-gradient(90deg, #1800ad 0%, #310082 100%);
+                border: 2px solid var(--cyan);
+                box-shadow: 4px 4px 0 var(--bg-deep);
+                position: relative;
+            }
+
+            .title-block::after {
+                content: "";
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: -5px;
+                height: 3px;
+                background: linear-gradient(
+                    90deg,
+                    var(--cursor) 0% 25%,
+                    var(--warn) 25% 50%,
+                    var(--green) 50% 75%,
+                    var(--cyan) 75% 100%
+                );
             }
 
             .title-left {
                 display: flex;
                 align-items: baseline;
-                gap: 12px;
+                gap: 14px;
                 flex-wrap: wrap;
             }
 
             h1 {
                 margin: 0;
-                font-size: 16px;
+                font-family: var(--font-display);
+                font-size: 24px;
                 font-weight: 700;
-                letter-spacing: 0.08em;
+                letter-spacing: 0.06em;
                 color: var(--accent);
+                text-shadow:
+                    2px 2px 0 var(--cursor),
+                    4px 4px 0 var(--bg-deep);
             }
 
             .subtitle {
-                font-size: 11px;
-                color: var(--muted);
-            }
-
-            .status {
-                font-size: 11px;
-                letter-spacing: 0.06em;
-                color: var(--muted);
-                text-transform: uppercase;
+                font-size: 14px;
+                color: var(--cyan);
+                font-weight: 600;
             }
 
             .bar {
@@ -97,76 +146,150 @@
                 align-items: center;
                 justify-content: space-between;
                 gap: 12px;
-                color: var(--muted);
-                letter-spacing: 0.06em;
-                text-transform: uppercase;
-                font-size: 11px;
+                flex-wrap: wrap;
+                padding-top: 2px;
             }
 
             .bar-group {
                 display: flex;
                 align-items: center;
-                gap: 14px;
+                gap: 10px;
+                flex-wrap: wrap;
             }
 
             #screen {
                 display: block;
-                width: 100%;
-                max-height: calc(100vh - 122px);
+                width: min(100%, calc((100vh - 185px) * 4 / 3));
+                height: auto;
                 aspect-ratio: 320 / 240;
-                object-fit: contain;
                 image-rendering: pixelated;
                 image-rendering: crisp-edges;
-                border: 1px solid var(--line);
+                border: 3px solid var(--cyan);
+                box-shadow:
+                    0 0 0 2px var(--bg-deep),
+                    6px 6px 0 #1800ad;
                 background: #080073;
                 outline: none;
+                transition:
+                    border-color 120ms ease,
+                    box-shadow 120ms ease;
             }
 
             #screen:focus {
                 border-color: var(--cursor);
+                box-shadow:
+                    0 0 0 2px var(--bg-deep),
+                    6px 6px 0 var(--cursor),
+                    0 0 22px rgba(255, 40, 132, 0.35);
             }
 
             .key-hint {
                 width: 100%;
                 display: flex;
                 justify-content: space-between;
+                flex-wrap: wrap;
                 gap: 12px;
                 color: var(--muted);
-                font-size: 11px;
+                font-size: 13px;
+                font-weight: 600;
+                letter-spacing: 0.04em;
+            }
+
+            .key-hint span:first-child {
+                color: var(--cyan);
+            }
+
+            .key-hint span:last-child {
+                color: var(--warn);
             }
 
             button,
             .file-btn {
-                font: inherit;
-                font-size: 11px;
-                letter-spacing: 0.05em;
+                font-family: var(--font-display);
+                font-size: 13px;
+                letter-spacing: 0.04em;
                 text-transform: uppercase;
                 color: var(--text);
-                background: none;
-                border: none;
-                padding: 0;
+                background: var(--surface);
+                border: 2px solid var(--line);
+                box-shadow: 2px 2px 0 var(--bg-deep);
+                padding: 6px 12px;
                 cursor: pointer;
+                transition:
+                    transform 80ms ease,
+                    background-color 80ms ease,
+                    color 80ms ease,
+                    border-color 80ms ease;
             }
 
             button:hover,
             .file-btn:hover {
-                color: var(--cursor);
-                text-decoration: underline;
-                text-underline-offset: 3px;
+                transform: translate(-1px, -1px);
+                box-shadow: 3px 3px 0 var(--bg-deep);
+                text-decoration: none;
+            }
+
+            button:active,
+            .file-btn:active {
+                transform: translate(1px, 1px);
+                box-shadow: 1px 1px 0 var(--bg-deep);
+            }
+
+            #about-btn {
+                color: var(--cyan);
+                border-color: var(--cyan);
+            }
+            #about-btn:hover {
+                background: var(--cyan);
+                color: var(--bg-deep);
+            }
+
+            #sim-btn {
+                color: var(--warn);
+                border-color: var(--warn);
+            }
+            #sim-btn:hover {
+                background: var(--warn);
+                color: var(--bg-deep);
+            }
+
+            #files-btn {
+                color: var(--green);
+                border-color: var(--green);
+            }
+            #files-btn:hover {
+                background: var(--green);
+                color: var(--bg-deep);
+            }
+
+            #restart-btn {
+                color: #ff70b0;
+                border-color: #ff70b0;
+            }
+            #restart-btn:hover {
+                background: var(--cursor);
+                border-color: var(--cursor);
+                color: var(--accent);
+            }
+
+            button.danger {
+                color: var(--danger);
+                border-color: var(--danger);
             }
 
             button.danger:hover {
-                color: var(--danger);
+                background: var(--danger);
+                color: var(--bg-deep);
             }
 
             a {
-                color: var(--accent);
+                color: var(--cyan);
                 text-decoration: underline;
                 text-underline-offset: 3px;
             }
 
             a:hover {
-                color: #b8c4ff;
+                color: var(--warn);
             }
 
             #upload-input {
@@ -179,9 +302,10 @@
                 top: 0;
                 right: 0;
                 bottom: 0;
-                width: min(360px, 100vw);
+                width: min(420px, 100vw);
                 background: #003816;
-                border-left: 1px solid #008239;
+                border-left: 3px solid var(--green);
+                box-shadow: -6px 0 24px rgba(0, 0, 0, 0.55);
                 display: flex;
                 flex-direction: column;
                 transform: translateX(100%);
@@ -199,31 +323,89 @@
                 justify-content: space-between;
                 padding: 12px 14px;
                 background: #008239;
-                border-bottom: 1px solid #008239;
+                border-bottom: 2px solid var(--green);
                 color: var(--accent);
-                font-size: 11px;
-                letter-spacing: 0.06em;
+                font-family: var(--font-display);
+                font-size: 13px;
+                letter-spacing: 0.05em;
                 text-transform: uppercase;
+            }
+
+            .drawer-head button {
+                background: #003816;
+                color: var(--warn);
+                border-color: var(--warn);
+            }
+
+            .drawer-head button:hover {
+                background: var(--warn);
+                color: #003816;
             }
 
             .drawer-actions {
                 display: flex;
                 align-items: center;
-                gap: 16px;
+                flex-wrap: wrap;
+                gap: 8px;
+                padding: 12px 14px;
+                border-bottom: 2px solid #00662c;
+            }
+
+            .drawer-actions .file-btn {
+                background: #005121;
+                color: var(--green);
+                border-color: var(--green);
+            }
+            .drawer-actions .file-btn:hover {
+                background: var(--green);
+                color: #003816;
+            }
+
+            .drawer-actions button {
+                background: #005121;
+                color: var(--cyan);
+                border-color: var(--cyan);
+            }
+            .drawer-actions button:hover {
+                background: var(--cyan);
+                color: #003816;
+            }
+
+            .drawer-actions #download-all-btn {
+                color: var(--warn);
+                border-color: var(--warn);
+            }
+            .drawer-actions #download-all-btn:hover:not(:disabled) {
+                background: var(--warn);
+                color: #003816;
+            }
+
+            button:disabled {
+                opacity: 0.45;
+                cursor: not-allowed;
+                transform: none;
+                box-shadow: 2px 2px 0 var(--bg-deep);
+            }
+
+            .drawer-reminder {
                 padding: 10px 14px;
-                border-bottom: 1px solid #00662c;
+                background: #002910;
+                border-bottom: 2px solid #00662c;
+                color: var(--warn);
+                font-size: 12px;
+                line-height: 1.45;
             }
 
             .fs-notice {
                 padding: 0 14px;
-                font-size: 11px;
+                font-size: 13px;
                 color: var(--warn);
                 min-height: 0;
             }
 
             .fs-notice:not(:empty) {
                 padding: 8px 14px;
-                border-bottom: 1px solid #00662c;
+                border-bottom: 2px solid #00662c;
             }
 
             .file-table {
@@ -234,27 +416,28 @@
 
             .file-table th {
                 text-align: left;
+                font-family: var(--font-display);
                 font-weight: 400;
-                font-size: 10px;
-                letter-spacing: 0.08em;
+                font-size: 11px;
+                letter-spacing: 0.06em;
                 text-transform: uppercase;
-                color: #85bfa0;
-                padding: 8px 14px;
-                border-bottom: 1px solid #00662c;
+                color: var(--green);
+                padding: 10px 14px;
+                border-bottom: 2px solid #00662c;
             }
 
             .file-table th.num,
             .file-table td.num {
                 text-align: right;
-                width: 66px;
+                width: 82px;
                 white-space: nowrap;
-                color: #85bfa0;
+                color: #a3e6be;
             }
 
             .file-table th.ops,
             .file-table td.ops {
                 text-align: right;
-                width: 56px;
+                width: 72px;
                 white-space: nowrap;
             }
 
@@ -264,9 +447,9 @@
             }
 
             .file-table td {
-                padding: 7px 14px;
-                border-bottom: 1px solid #00471e;
-                font-size: 12px;
+                padding: 9px 14px;
+                border-bottom: 1px solid #005121;
+                font-size: 14px;
                 vertical-align: middle;
             }
 
@@ -274,6 +457,7 @@
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
+                color: var(--accent);
             }
 
             .file-table tr:hover td {
@@ -284,17 +468,27 @@
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                padding: 2px;
-                color: #85bfa0;
+                padding: 4px;
+                background: none;
+                border: none;
+                box-shadow: none;
+                color: var(--cyan);
             }
 
             .file-table td.ops button:hover {
-                color: var(--cursor);
-                text-decoration: none;
+                color: var(--warn);
+                background: none;
+                transform: none;
+                box-shadow: none;
+            }
+
+            .file-table td.ops button.danger {
+                color: var(--danger);
             }
 
             .file-table td.ops button.danger:hover {
-                color: var(--danger);
+                color: var(--cursor);
+                background: none;
             }
 
             .file-table td.ops button + button {
@@ -302,38 +496,41 @@
             }
 
             .file-table td.ops svg {
-                width: 14px;
-                height: 14px;
+                width: 17px;
+                height: 17px;
                 display: block;
             }
 
             .file-empty {
                 padding: 20px 14px;
-                color: #85bfa0;
-                font-size: 11px;
+                color: #a3e6be;
+                font-size: 13px;
+                line-height: 1.5;
             }
 
             .drawer-foot {
-                padding: 10px 14px;
-                border-top: 1px solid #00662c;
-                color: #85bfa0;
-                font-size: 11px;
+                padding: 12px 14px;
+                border-top: 2px solid #00662c;
+                color: var(--green);
+                font-family: var(--font-display);
+                font-size: 12px;
                 display: flex;
                 justify-content: space-between;
             }
 
             /* About modal dialog */
             dialog#about-dialog {
-                width: min(460px, 100vw - 32px);
+                width: min(540px, 100vw - 32px);
                 padding: 0;
                 background: var(--surface);
                 color: var(--text);
-                border: 1px solid var(--line);
+                border: 3px solid var(--cyan);
+                box-shadow: 8px 8px 0 var(--bg-deep);
                 font: inherit;
             }
 
             dialog#about-dialog::backdrop {
-                background: rgba(10, 0, 26, 0.72);
+                background: rgba(4, 0, 43, 0.78);
             }
 
             .dialog-head {
@@ -341,20 +538,32 @@
                 align-items: center;
                 justify-content: space-between;
                 padding: 12px 16px;
-                border-bottom: 1px solid var(--line);
-                background: #1800ad;
+                border-bottom: 2px solid var(--cyan);
+                background: linear-gradient(90deg, #1800ad 0%, #310082 100%);
                 color: var(--accent);
-                font-size: 11px;
-                letter-spacing: 0.08em;
+                font-family: var(--font-display);
+                font-size: 13px;
+                letter-spacing: 0.06em;
                 text-transform: uppercase;
             }
 
+            .dialog-head button {
+                color: var(--cursor);
+                border-color: var(--cursor);
+            }
+
+            .dialog-head button:hover {
+                background: var(--cursor);
+                color: var(--accent);
+            }
+
             .dialog-body {
-                padding: 16px;
+                padding: 18px;
                 display: flex;
                 flex-direction: column;
-                gap: 12px;
-                line-height: 1.5;
+                gap: 14px;
+                line-height: 1.55;
+                font-size: 15px;
             }
 
             .dialog-body p {
@@ -364,19 +573,20 @@
             .dialog-meta {
                 margin: 0;
                 display: grid;
-                grid-template-columns: 96px 1fr;
-                gap: 6px 12px;
-                padding-top: 10px;
-                border-top: 1px solid var(--line-soft);
-                font-size: 12px;
+                grid-template-columns: 108px 1fr;
+                gap: 8px 12px;
+                padding-top: 12px;
+                border-top: 2px solid var(--line-soft);
+                font-size: 14px;
             }
 
             .dialog-meta dt {
-                color: var(--muted);
+                color: var(--warn);
+                font-family: var(--font-display);
                 text-transform: uppercase;
-                font-size: 11px;
-                letter-spacing: 0.05em;
-                padding-top: 1px;
+                font-size: 12px;
+                letter-spacing: 0.04em;
+                padding-top: 2px;
             }
 
             .dialog-meta dd {
@@ -385,11 +595,22 @@
             }
 
             .dialog-note {
-                padding-top: 10px;
-                border-top: 1px solid var(--line-soft);
+                padding-top: 12px;
+                border-top: 2px solid var(--line-soft);
                 color: var(--muted);
-                font-size: 11px;
-                line-height: 1.45;
+                font-size: 13px;
+                line-height: 1.5;
+            }
+
+            @media (max-width: 600px) {
+                h1 {
+                    font-size: 20px;
+                }
+                button,
+                .file-btn {
+                    font-size: 12px;
+                    padding: 4px 8px;
+                }
             }
         </style>
     </head>
@@ -402,32 +623,31 @@
                         >Structured BASIC for the PRG32 platform</span
                     >
                 </div>
-                <span class="status" id="status">LOADING</span>
             </header>
 
             <div class="bar">
                 <div class="bar-group">
-                    <button id="about-btn">[ABOUT]</button>
+                    <button id="about-btn">ABOUT</button>
                 </div>
                 <div class="bar-group">
                     <button
                         id="sim-btn"
                         title="Toggle 400 MHz ESP32-P4 + 15 ms display simulation"
                     >
-                        [400MHZ: ON]
+                        SPEED: 400MHZ
                     </button>
                     <button
                         id="files-btn"
                         aria-expanded="false"
                         aria-controls="files-drawer"
                     >
-                        [FILES 0]
+                        FILES (0)
                     </button>
                     <button
                         id="restart-btn"
                         title="Restart environment (keeps saved files)"
                     >
-                        [RESTART]
+                        RESTART
                     </button>
                 </div>
             </div>
@@ -436,7 +656,6 @@
 
             <div class="key-hint">
                 <span>CLICK SCREEN TO FOCUS</span>
-                <span>EDDIE: CTRL+S SAVE · CTRL+Q EXIT</span>
             </div>
         </main>
 
@@ -448,18 +667,29 @@
         >
             <div class="drawer-head">
                 <span>LOCALSTORAGE / PRG32_FS:</span>
-                <button id="close-drawer-btn">[CLOSE]</button>
+                <button id="close-drawer-btn">CLOSE</button>
             </div>
 
             <div class="drawer-actions">
-                <label class="file-btn" for="upload-input">[UPLOAD]</label>
+                <label class="file-btn" for="upload-input">UPLOAD</label>
                 <input
                     id="upload-input"
                     type="file"
                     multiple
                     accept=".bas,.txt,*/*"
                 />
-                <button id="refresh-btn">[REFRESH]</button>
+                <button
+                    id="download-all-btn"
+                    title="Download all files as a ZIP archive"
+                >
+                    DOWNLOAD ALL
+                </button>
+                <button id="refresh-btn">REFRESH</button>
+            </div>
+
+            <div class="drawer-reminder">
+                Files live in your local browser session/storage and are not
+                persistent. Download backups if you want to keep them.
             </div>
 
             <div class="fs-notice" id="fs-notice" role="status"></div>
@@ -489,7 +719,7 @@
         <dialog id="about-dialog" aria-labelledby="about-title">
             <div class="dialog-head">
                 <span id="about-title">About PRG32-BASIC</span>
-                <button id="close-about-btn">[CLOSE]</button>
+                <button id="close-about-btn">CLOSE</button>
             </div>
             <div class="dialog-body">
                 <p>
@@ -591,7 +821,6 @@
             const ctx = canvas.getContext("2d", { alpha: false });
             const imageData = ctx.createImageData(FB_W, FB_H);
             const rgba = imageData.data;
-            const statusEl = document.getElementById("status");
             const aboutBtn = document.getElementById("about-btn");
             const aboutDialog = document.getElementById("about-dialog");
             const closeAboutBtn = document.getElementById("close-about-btn");
@@ -604,6 +833,7 @@
             const fsBytesEl = document.getElementById("fs-bytes");
             const fsNoticeEl = document.getElementById("fs-notice");
             const uploadInput = document.getElementById("upload-input");
+            const downloadAllBtn = document.getElementById("download-all-btn");
             const refreshBtn = document.getElementById("refresh-btn");
             const restartBtn = document.getElementById("restart-btn");
             const encoder = new TextEncoder();
@@ -678,6 +908,97 @@
                 URL.revokeObjectURL(url);
             }
 
+            function crc32(bytes) {
+                let crc = 0xffffffff;
+                for (let i = 0; i < bytes.length; i++) {
+                    crc ^= bytes[i];
+                    for (let j = 0; j < 8; j++) {
+                        crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+                    }
+                }
+                return (crc ^ 0xffffffff) >>> 0;
+            }
+
+            function buildZip(entries) {
+                const localParts = [];
+                const centralParts = [];
+                let offset = 0;
+
+                for (const entry of entries) {
+                    const nameBytes = encoder.encode(entry.name);
+                    const dataBytes = encoder.encode(entry.content);
+                    const crc = crc32(dataBytes);
+
+                    const local = new Uint8Array(30 + nameBytes.length);
+                    const lv = new DataView(local.buffer);
+                    lv.setUint32(0, 0x04034b50, true);
+                    lv.setUint16(4, 20, true);
+                    lv.setUint16(8, 0, true);
+                    lv.setUint32(14, crc, true);
+                    lv.setUint32(18, dataBytes.length, true);
+                    lv.setUint32(22, dataBytes.length, true);
+                    lv.setUint16(26, nameBytes.length, true);
+                    local.set(nameBytes, 30);
+
+                    const central = new Uint8Array(46 + nameBytes.length);
+                    const cv = new DataView(central.buffer);
+                    cv.setUint32(0, 0x02014b50, true);
+                    cv.setUint16(4, 20, true);
+                    cv.setUint16(6, 20, true);
+                    cv.setUint16(10, 0, true);
+                    cv.setUint32(16, crc, true);
+                    cv.setUint32(20, dataBytes.length, true);
+                    cv.setUint32(24, dataBytes.length, true);
+                    cv.setUint16(28, nameBytes.length, true);
+                    cv.setUint32(42, offset, true);
+                    central.set(nameBytes, 46);
+
+                    localParts.push(local, dataBytes);
+                    centralParts.push(central);
+                    offset += local.length + dataBytes.length;
+                }
+
+                const centralSize = centralParts.reduce(
+                    (sum, part) => sum + part.length,
+                    0,
+                );
+                const eocd = new Uint8Array(22);
+                const ev = new DataView(eocd.buffer);
+                ev.setUint32(0, 0x06054b50, true);
+                ev.setUint16(8, entries.length, true);
+                ev.setUint16(10, entries.length, true);
+                ev.setUint32(12, centralSize, true);
+                ev.setUint32(16, offset, true);
+
+                return new Blob([...localParts, ...centralParts, eocd], {
+                    type: "application/zip",
+                });
+            }
+
+            function downloadAllFiles() {
+                const files = listFsFiles();
+                if (files.length === 0) {
+                    showNotice("No files to download.");
+                    return;
+                }
+                const entries = files.map((f) => ({
+                    name: f.name,
+                    content: localStorage.getItem(FS_PREFIX + f.name) ?? "",
+                }));
+                const blob = buildZip(entries);
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "prg32-basic-files.zip";
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                showNotice(
+                    `Downloaded ${entries.length} ${entries.length === 1 ? "file" : "files"}`,
+                );
+            }
+
             function deleteFile(name) {
                 if (!confirm(`Delete "${name}" from localStorage?`)) return;
                 localStorage.removeItem(FS_PREFIX + name);
@@ -694,12 +1015,13 @@
                 lastFsSignature = signature;
 
                 const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
-                filesBtn.textContent = `[FILES ${files.length}]`;
+                filesBtn.textContent = `FILES (${files.length})`;
                 fsCountEl.textContent = `${files.length} ${files.length === 1 ? "file" : "files"}`;
                 fsBytesEl.textContent = formatBytes(totalBytes);
 
                 fileRowsEl.innerHTML = "";
                 fileEmptyEl.hidden = files.length > 0;
+                downloadAllBtn.disabled = files.length === 0;
 
                 for (const file of files) {
                     const tr = document.createElement("tr");
@@ -780,6 +1102,8 @@
                 }
             });
 
+            downloadAllBtn.addEventListener("click", downloadAllFiles);
+
             refreshBtn.addEventListener("click", () => renderFileList(true));
 
             restartBtn.addEventListener("click", () =>
@@ -846,9 +1170,8 @@
                     const simBtn = document.getElementById("sim-btn");
 
                     let simEnabled = true;
-                    const hostStepsPerMs = webCalibrate();
+                    webCalibrate();
                     basicInit();
-                    statusEl.textContent = `READY (${hostStepsPerMs} STEPS/MS)`;
                     canvas.focus();
 
                     let nextFrameAt = performance.now();
@@ -857,7 +1180,7 @@
                     simBtn.addEventListener("click", () => {
                         simEnabled = !simEnabled;
                         webSetSimEnabled(simEnabled ? 1 : 0);
-                        simBtn.textContent = simEnabled ? "[400MHZ: ON]" : "[400MHZ: OFF]";
+                        simBtn.textContent = simEnabled ? "SPEED: 400MHZ" : "SPEED: MAX";
                         nextFrameAt = performance.now();
                         lastWallMs = nextFrameAt;
                         canvas.focus();
@@ -891,7 +1214,7 @@
                             e.key === "Tab" ||
                             e.key === " " ||
                             (e.ctrlKey &&
-                                ["o", "x", "g", "k", "a", "e", "y", "v"].includes(
+                                ["c", "o", "x", "g", "k", "a", "e", "y", "v"].includes(
                                     e.key.toLowerCase(),
                                 ))
                         ) {
