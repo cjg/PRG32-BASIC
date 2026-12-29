@@ -10,6 +10,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define VAR_LOCAL_FLAG 0x80
+#define VAR_IS_LOCAL(slot) (((slot) & VAR_LOCAL_FLAG) != 0)
+#define VAR_SLOT_INDEX(slot) ((uint8_t)((slot) & ~VAR_LOCAL_FLAG))
+
 //
 // Statement type classifications
 //
@@ -28,7 +32,8 @@ typedef enum {
     NODE_ELLIPSE,
     NODE_RECT,
     NODE_LINE,
-    NODE_ARC
+    NODE_ARC,
+    NODE_RETURN
 } statement_type_t;
 
 //
@@ -42,6 +47,7 @@ typedef enum {
     EXPR_BINARY,
     EXPR_UNARY,
     EXPR_CALL,
+    EXPR_USER_CALL,
     EXPR_INKEY,
     EXPR_ARRAY_DEREF
 } expression_type_t;
@@ -192,6 +198,18 @@ typedef struct {
     expr_node_t fill;
     bool filled;
 } arc_stmt_t;
+
+typedef struct {
+    expr_node_t expr;
+    bool has_expr;
+} return_stmt_t;
+
+typedef struct {
+    char* name;
+    uint8_t arity;
+    uint8_t local_count;
+    ast_node_t* body;
+} user_func_t;
 
 //
 //  Statement AST node structures
