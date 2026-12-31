@@ -302,7 +302,7 @@
                 top: 0;
                 right: 0;
                 bottom: 0;
-                width: min(420px, 100vw);
+                width: min(460px, 100vw);
                 background: #003816;
                 border-left: 3px solid var(--green);
                 box-shadow: -6px 0 24px rgba(0, 0, 0, 0.55);
@@ -437,13 +437,16 @@
             .file-table th.ops,
             .file-table td.ops {
                 text-align: right;
-                width: 72px;
+                width: 132px;
+                padding-left: 6px;
+                padding-right: 12px;
                 white-space: nowrap;
             }
 
             .file-scroll {
                 flex: 1;
                 overflow-y: auto;
+                overflow-x: hidden;
             }
 
             .file-table td {
@@ -468,7 +471,7 @@
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                padding: 4px;
+                padding: 3px;
                 background: none;
                 border: none;
                 box-shadow: none;
@@ -482,6 +485,14 @@
                 box-shadow: none;
             }
 
+            .file-table td.ops button.run {
+                color: var(--green);
+            }
+
+            .file-table td.ops button.edit {
+                color: var(--warn);
+            }
+
             .file-table td.ops button.danger {
                 color: var(--danger);
             }
@@ -492,7 +503,7 @@
             }
 
             .file-table td.ops button + button {
-                margin-left: 6px;
+                margin-left: 3px;
             }
 
             .file-table td.ops svg {
@@ -656,6 +667,7 @@
 
             <div class="key-hint">
                 <span>CLICK SCREEN TO FOCUS</span>
+                <span>Press Ctrl+C to interrupt</span>
             </div>
         </main>
 
@@ -841,6 +853,7 @@
             let buttonMask = 0;
             let lastFsSignature = "";
             let noticeTimer = null;
+            let pushCommand = null;
 
             function setDrawerOpen(open) {
                 drawer.classList.toggle("open", open);
@@ -1038,6 +1051,26 @@
                     const tdOps = document.createElement("td");
                     tdOps.className = "ops";
 
+                    const runBtn = document.createElement("button");
+                    runBtn.className = "run";
+                    runBtn.title = `Run ${file.name}`;
+                    runBtn.setAttribute("aria-label", `Run ${file.name}`);
+                    runBtn.innerHTML = `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 3l9 5-9 5z"/></svg>`;
+                    runBtn.addEventListener("click", () => {
+                        setDrawerOpen(false);
+                        if (pushCommand) pushCommand("RUN " + file.name);
+                    });
+
+                    const editBtn = document.createElement("button");
+                    editBtn.className = "edit";
+                    editBtn.title = `Edit ${file.name}`;
+                    editBtn.setAttribute("aria-label", `Edit ${file.name}`);
+                    editBtn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M11.5 2.5l2 2L5 13H3v-2z"/></svg>`;
+                    editBtn.addEventListener("click", () => {
+                        setDrawerOpen(false);
+                        if (pushCommand) pushCommand("EDIT " + file.name);
+                    });
+
                     const dlBtn = document.createElement("button");
                     dlBtn.title = `Download ${file.name}`;
                     dlBtn.setAttribute("aria-label", `Download ${file.name}`);
@@ -1055,7 +1088,7 @@
                         deleteFile(file.name),
                     );
 
-                    tdOps.append(dlBtn, delBtn);
+                    tdOps.append(runBtn, editBtn, dlBtn, delBtn);
                     tr.append(tdName, tdSize, tdOps);
                     fileRowsEl.appendChild(tr);
                 }
@@ -1106,15 +1139,70 @@
 
             refreshBtn.addEventListener("click", () => renderFileList(true));
 
-            restartBtn.addEventListener("click", () =>
-                window.location.reload(),
-            );
+            restartBtn.addEventListener("click", () => {
+                window.location.href =
+                    window.location.pathname + window.location.hash;
+            });
 
             window.addEventListener("storage", (e) => {
                 if (!e.key || e.key.startsWith(FS_PREFIX)) {
                     renderFileList(true);
                 }
             });
+
+            const BUILTIN_EXAMPLES = {
+                "01_hello.bas":
+                    '\' 01: Hello World and comments\nPRINT "Hello World"\n',
+                "02_variables_math.bas":
+                    "' 02: Variables, integers, reals, arithmetic, and precedence\na = 10\nb = 3\nPRINT a + b\nPRINT a - b\nPRINT a * b\nPRINT a / b\nPRINT a % b\n\n' Operator precedence\nPRINT 1 + 2 * 3\nPRINT (1 + 2) * 3\n\n' Floating-point numbers\npi = 3.14159\nPRINT pi * 2\n",
+                "03_input.bas":
+                    '\' 03: Reading user input and concatenating strings\nINPUT "Your name: ", name\nPRINT "Hello, " + name + "!"\n',
+                "04_conditions.bas":
+                    '\' 04: Conditionals (IF / ELSE IF / ELSE) and logical operators\nscore = 85\n\nIF score >= 90 THEN\n    PRINT "Grade: A"\nELSE IF score >= 80 THEN\n    PRINT "Grade: B"\nELSE\n    PRINT "Grade: C or below"\nEND IF\n\nIF score >= 60 AND NOT (score = 100) THEN\n    PRINT "Passed"\nEND IF\n',
+                "05_loops.bas":
+                    "' 05: WHILE ... WEND loops\nsum = 0\ni = 1\n\nWHILE i <= 100\n    sum = sum + i\n    i = i + 1\nWEND\n\nPRINT sum\n",
+                "06_arrays.bas":
+                    "' 06: 1D arrays with DIM\nDIM scores(4)\nscores(0) = 12\nscores(1) = 25\nscores(2) = 18\nscores(3) = 30\n\ntotal = 0\ni = 0\nWHILE i < 4\n    total = total + scores(i)\n    i = i + 1\nWEND\n\nPRINT total\n",
+                "07_strings.bas":
+                    '\' 07: Strings and conversions (ASC, STR, VAL)\nPRINT "Code of A: " + STR(ASC("A"))\n\nx = VAL(" 12")\ny = VAL("2.5")\nPRINT x + y\n',
+                "08_math_random.bas":
+                    "' 08: Math, randomness, and timing\nPRINT ABS(-7)\nPRINT INT(3.9)\nPRINT SQR(16)\nPRINT SIN(90)\nPRINT COS(0)\nPRINT RND()\nPRINT TICKS()\n",
+                "09_functions.bas":
+                    '\' 09: User-defined functions, local scope, SHARED, and recursion\nscore = 0\n\nAddPoints(10)\nPRINT "Score: " + STR(score)\nPRINT "Clamp: " + STR(Clamp(150, 0, 100))\nPRINT "Fact(5): " + STR(Fact(5))\n\nFUNCTION AddPoints(pts)\n    SHARED score\n    bonus = pts * 2\n    score = score + bonus\nEND FUNCTION\n\nFUNCTION Clamp(v, lo, hi)\n    IF v < lo THEN\n        RETURN lo\n    END IF\n    IF v > hi THEN\n        RETURN hi\n    END IF\n    RETURN v\nEND FUNCTION\n\nFUNCTION Fact(n)\n    IF n <= 1 THEN\n        RETURN 1\n    END IF\n    RETURN n * Fact(n - 1)\nEND FUNCTION\n',
+                "10_files.bas":
+                    '\' 10: Reading a file line by line\nfd = OPEN("examples/01_hello.bas", "r")\nIF fd >= 0 THEN\n    WHILE EOF(fd) = 0\n        ln = READLINE(fd)\n        PRINT ln\n    WEND\n    CLOSE(fd)\nEND IF\n',
+                "11_graphics.bas":
+                    '\' 11: Graphics primitives on the 320x200 canvas\nCLS 0\nRECT 10, 10, 300, 180, 15\nCIRCLE 80, 90, 30, 14, 4\nELLIPSE 180, 90, 40, 25, 11\nTRI 240, 120, 270, 60, 300, 120, 10, 2\nLINE 20, 150, 300, 150, 13\nARC 160, 140, 20, 0, 180, 12\nPSET 160, 140, 15\nTEXT 95, 25, "PRG32-BASIC", 15, 0\n\nWHILE INKEY = ""\nWEND\n',
+                "12_keyboard.bas":
+                    '\' 12: Interactive keyboard input with INKEY\nx = 152\ny = 92\nrunning = 1\n\nWHILE running = 1\n    CLS 0\n    TEXT 8, 8, "WASD TO MOVE, Q TO QUIT", 15, 0\n    RECT x, y, 16, 16, 11, 3\n\n    k = INKEY\n    IF k = "w" THEN y = y - 4\n    IF k = "s" THEN y = y + 4\n    IF k = "a" THEN x = x - 4\n    IF k = "d" THEN x = x + 4\n    IF k = "q" THEN running = 0\nWEND\n',
+                "fibo.bas":
+                    'start = TICKS()\nPRINT fibonacci(25)\nPRINT "Time taken: ", TICKS() - start\n\nstart = TICKS()\nPRINT tail_fibonacci(25, 0, 1)\nPRINT "Time taken: ", TICKS() - start\n\nWHILE INKEY = ""\nWEND\n\nFUNCTION fibonacci(x)\n    IF x <= 1 THEN RETURN x\n    RETURN fibonacci(x - 1) + fibonacci(x - 2)\nEND FUNCTION\n\nFUNCTION tail_fibonacci(n, a, b)\n    IF n = 0 THEN RETURN a\n    IF n = 1 THEN return b\n    RETURN tail_fibonacci(n - 1, b, a + b)\nEND FUNCTION',
+                "hny27.bas":
+                    '\' PRG32-BASIC TIMES SQUARE INSPIRED NEW YEAR 2027\n\' Demonstrates: 1D arrays (DIM), real-time timing (TICKS),\n\' trigonometry (SIN/COS in degrees), graphics primitives,\n\' keyboard input (INKEY), and modular FUNCTIONs with SHARED state.\n\n\' --- Global Constants & Particle Arrays ---\n\' Starfield coordinates (x, y)\nNUM_STARS = 24\nDIM star_x(24)\nDIM star_y(24)\n\n\' Firework rockets (position, target height, color, 0=rising / 1=burst)\nNUM_ROCKETS = 3\nNUM_SPARKS = 16\nDIM rocket_x(3)\nDIM rocket_y(3)\nDIM rocket_target_y(3)\nDIM rocket_color(3)\nDIM rocket_burst(3)\n\n\' Firework sparks (NUM_ROCKETS * NUM_SPARKS = 48 flattened into 1D arrays)\nDIM spark_x(48)\nDIM spark_y(48)\nDIM spark_vx(48)\nDIM spark_vy(48)\nDIM spark_age(48)\n\n\' Confetti particles\nNUM_CONFETTI = 30\nDIM confetti_x(30)\nDIM confetti_y(30)\nDIM confetti_color(30)\n\n\' --- Main Program State ---\nframe = 0\nkeep_running = 1\nshow_fps = 0\nstart_ms = TICKS()\nsecs_left = 10\n\nInitScene()\n\n\' --- Main Animation Loop ---\nWHILE keep_running\n    frame_start_ms = TICKS()\n    frame = frame + 1\n\n    \' Compute real-time 10-second countdown using TICKS() (milliseconds)\n    elapsed_secs = INT((frame_start_ms - start_ms) / 1000)\n    secs_left = 10 - elapsed_secs\n    IF secs_left < 0 THEN secs_left = 0\n\n    \' Drop the ball smoothly from y=28 to y=84 over 10,000 ms\n    ball_y = 28\n    IF secs_left > 0 THEN\n        ball_y = 28 + INT(((frame_start_ms - start_ms) * 56) / 10000)\n    ELSE\n        ball_y = 84\n        UpdateFireworks()\n        UpdateConfetti()\n    END IF\n    IF ball_y > 84 THEN ball_y = 84\n\n    \' Draw scene back-to-front (painter\'s algorithm)\n    DrawSky()\n    IF secs_left = 0 THEN DrawFireworks()\n    DrawBuildings(secs_left)\n    DrawTower(secs_left, ball_y)\n    DrawCrowd(secs_left)\n    DrawBanner(secs_left)\n\n    \' Optional frame-time / FPS readout\n    IF show_fps = 1 THEN\n        frame_time_ms = TICKS() - frame_start_ms\n        IF frame_time_ms < 1 THEN frame_time_ms = 1\n        TEXT 4, 190, "FPS:" + STR(INT(1000 / frame_time_ms)), 15, 0\n    END IF\n\n    \' Non-blocking keyboard controls\n    key_pressed = INKEY\n    IF key_pressed = "q" OR key_pressed = "Q" THEN keep_running = 0\n    IF key_pressed = "r" OR key_pressed = "R" THEN start_ms = TICKS()\n    IF key_pressed = "f" OR key_pressed = "F" THEN show_fps = 1 - show_fps\nWEND\n\n\' --- Functions (defined at the bottom; globals require SHARED) ---\n\n\' Populate initial random positions for stars, rockets, and confetti\nFUNCTION InitScene()\n    SHARED NUM_STARS, star_x, star_y\n    SHARED NUM_ROCKETS, rocket_x, rocket_y, rocket_target_y, rocket_color, rocket_burst\n    SHARED NUM_CONFETTI, confetti_x, confetti_y, confetti_color\n\n    idx = 0\n    WHILE idx < NUM_STARS\n        star_x(idx) = INT(RND() * 320)\n        star_y(idx) = INT(RND() * 105)\n        idx = idx + 1\n    WEND\n\n    idx = 0\n    WHILE idx < NUM_ROCKETS\n        rocket_x(idx) = 45 + idx * 115\n        rocket_y(idx) = 160\n        rocket_target_y(idx) = 25 + INT(RND() * 40)\n        rocket_color(idx) = 11 + idx\n        IF rocket_color(idx) > 14 THEN rocket_color(idx) = 14\n        rocket_burst(idx) = 0\n        idx = idx + 1\n    WEND\n\n    idx = 0\n    WHILE idx < NUM_CONFETTI\n        confetti_x(idx) = INT(RND() * 320)\n        confetti_y(idx) = INT(RND() * 200)\n        confetti_color(idx) = 10 + (idx MOD 5)\n        idx = idx + 1\n    WEND\nEND FUNCTION\n\n\' Advance rising rockets and burst sparks using radial velocity + gravity\nFUNCTION UpdateFireworks()\n    SHARED NUM_ROCKETS, NUM_SPARKS, rocket_x, rocket_y, rocket_target_y, rocket_color, rocket_burst\n    SHARED spark_x, spark_y, spark_vx, spark_vy, spark_age\n\n    rocket_idx = 0\n    WHILE rocket_idx < NUM_ROCKETS\n        IF rocket_burst(rocket_idx) = 0 THEN\n            rocket_y(rocket_idx) = rocket_y(rocket_idx) - 4\n            IF rocket_y(rocket_idx) <= rocket_target_y(rocket_idx) THEN\n                rocket_burst(rocket_idx) = 1\n                spark_idx = 0\n                WHILE spark_idx < NUM_SPARKS\n                    slot = rocket_idx * NUM_SPARKS + spark_idx\n                    angle_deg = spark_idx * (360 / NUM_SPARKS) + INT(RND() * 12)\n                    speed = 1.2 + RND() * 2.0\n                    spark_x(slot) = rocket_x(rocket_idx)\n                    spark_y(slot) = rocket_y(rocket_idx)\n                    spark_vx(slot) = COS(angle_deg) * speed\n                    spark_vy(slot) = SIN(angle_deg) * speed\n                    spark_age(slot) = 0\n                    spark_idx = spark_idx + 1\n                WEND\n            END IF\n        ELSE\n            any_alive = 0\n            spark_idx = 0\n            WHILE spark_idx < NUM_SPARKS\n                slot = rocket_idx * NUM_SPARKS + spark_idx\n                IF spark_age(slot) < 28 THEN\n                    spark_x(slot) = spark_x(slot) + spark_vx(slot)\n                    spark_y(slot) = spark_y(slot) + spark_vy(slot)\n                    spark_vy(slot) = spark_vy(slot) + 0.12\n                    spark_age(slot) = spark_age(slot) + 1\n                    any_alive = 1\n                END IF\n                spark_idx = spark_idx + 1\n            WEND\n            IF any_alive = 0 THEN\n                rocket_x(rocket_idx) = 35 + INT(RND() * 250)\n                rocket_y(rocket_idx) = 160\n                rocket_target_y(rocket_idx) = 24 + INT(RND() * 45)\n                rocket_color(rocket_idx) = 10 + INT(RND() * 5)\n                rocket_burst(rocket_idx) = 0\n            END IF\n        END IF\n        rocket_idx = rocket_idx + 1\n    WEND\nEND FUNCTION\n\n\' Drift confetti downward with a sinusoidal horizontal sway\nFUNCTION UpdateConfetti()\n    SHARED NUM_CONFETTI, confetti_x, confetti_y, frame\n\n    idx = 0\n    WHILE idx < NUM_CONFETTI\n        confetti_y(idx) = confetti_y(idx) + 1 + (idx MOD 2)\n        confetti_x(idx) = confetti_x(idx) + SIN(frame * 4 + idx * 25)\n        IF confetti_y(idx) >= 200 THEN\n            confetti_y(idx) = 0\n            confetti_x(idx) = INT(RND() * 320)\n        END IF\n        idx = idx + 1\n    WEND\nEND FUNCTION\n\n\' Clear the screen to dark blue (1) and twinkle stars using MOD\nFUNCTION DrawSky()\n    SHARED NUM_STARS, star_x, star_y, frame\n\n    CLS 1\n    idx = 0\n    WHILE idx < NUM_STARS\n        star_color = 15\n        IF (frame + idx * 5) MOD 18 < 6 THEN star_color = 7\n        PSET star_x(idx), star_y(idx), star_color\n        idx = idx + 1\n    WEND\nEND FUNCTION\n\n\' Draw rising rocket trails or fading burst sparks\nFUNCTION DrawFireworks()\n    SHARED NUM_ROCKETS, NUM_SPARKS, rocket_x, rocket_y, rocket_color, rocket_burst\n    SHARED spark_x, spark_y, spark_age\n\n    rocket_idx = 0\n    WHILE rocket_idx < NUM_ROCKETS\n        IF rocket_burst(rocket_idx) = 0 THEN\n            LINE rocket_x(rocket_idx), rocket_y(rocket_idx), rocket_x(rocket_idx), rocket_y(rocket_idx) + 6, 14\n            PSET rocket_x(rocket_idx), rocket_y(rocket_idx), 15\n        ELSE\n            spark_idx = 0\n            WHILE spark_idx < NUM_SPARKS\n                slot = rocket_idx * NUM_SPARKS + spark_idx\n                age = spark_age(slot)\n                IF age < 28 THEN\n                    spark_color = rocket_color(rocket_idx)\n                    IF age < 5 THEN spark_color = 15\n                    IF age > 18 THEN spark_color = 8\n                    PSET INT(spark_x(slot)), INT(spark_y(slot)), spark_color\n                END IF\n                spark_idx = spark_idx + 1\n            WEND\n        END IF\n        rocket_idx = rocket_idx + 1\n    WEND\nEND FUNCTION\n\n\' Draw colorful buildings and cycle neon sign colors with frame / N MOD 2\nFUNCTION DrawBuildings(secs_remaining)\n    SHARED frame\n\n    RECT 0, 128, 44, 72, 11, 3\n    RECT 46, 108, 46, 92, 13, 5\n    RECT 94, 136, 40, 64, 12, 4\n    RECT 186, 132, 42, 68, 10, 2\n    RECT 230, 104, 46, 96, 11, 9\n    RECT 278, 124, 42, 76, 14, 6\n\n    sign_color_a = 12\n    IF (frame / 10) MOD 2 = 0 THEN sign_color_a = 13\n    sign_color_b = 9\n    IF (frame / 8) MOD 2 = 0 THEN sign_color_b = 3\n    sign_color_c = 5\n    IF (frame / 12) MOD 2 = 0 THEN sign_color_c = 1\n\n    RECT 8, 138, 10, 10, 14, 14\n    RECT 24, 138, 10, 10, 15, 15\n    RECT 8, 156, 28, 16, 14, sign_color_a\n    TEXT 11, 160, "PRG", 15, sign_color_a\n\n    RECT 54, 118, 10, 10, 14, 14\n    RECT 72, 118, 10, 10, 11, 11\n    RECT 52, 136, 34, 16, 11, sign_color_b\n    IF secs_remaining = 0 AND (frame / 12) MOD 2 = 0 THEN\n        TEXT 54, 140, "2027", 14, sign_color_b\n    ELSE\n        TEXT 54, 140, "LIVE", 14, sign_color_b\n    END IF\n    RECT 54, 160, 10, 12, 14, 14\n    RECT 72, 160, 10, 12, 14, 14\n\n    RECT 102, 146, 10, 10, 14, 14\n    RECT 118, 146, 10, 10, 14, 14\n    RECT 102, 164, 24, 12, 15, sign_color_a\n\n    RECT 194, 142, 10, 10, 14, 14\n    RECT 210, 142, 10, 10, 11, 11\n    RECT 194, 162, 26, 14, 14, sign_color_b\n\n    RECT 238, 114, 10, 10, 14, 14\n    RECT 256, 114, 10, 10, 15, 15\n    RECT 236, 134, 34, 16, 14, sign_color_c\n    IF secs_remaining = 0 AND (frame / 10) MOD 2 = 0 THEN\n        TEXT 238, 138, "HNY!", 14, sign_color_c\n    ELSE\n        TEXT 238, 138, "2027", 15, sign_color_c\n    END IF\n    RECT 238, 160, 10, 12, 14, 14\n    RECT 256, 160, 10, 12, 14, 14\n\n    RECT 286, 134, 10, 10, 15, 15\n    RECT 302, 134, 10, 10, 14, 14\n    RECT 286, 154, 26, 16, sign_color_a, 14\nEND FUNCTION\n\n\' Draw the central tower, countdown marquee, and sparkling dropping ball\nFUNCTION DrawTower(secs_remaining, drop_ball_y)\n    SHARED frame\n\n    LINE 160, 22, 160, 94, 7\n    RECT 138, 94, 44, 106, 15, 8\n    RECT 142, 102, 36, 18, 14, 1\n    IF secs_remaining = 0 THEN\n        TEXT 144, 107, "2027", 14, 1\n    ELSE\n        IF secs_remaining < 10 THEN\n            TEXT 156, 107, STR(secs_remaining), 15, 1\n        ELSE\n            TEXT 152, 107, "10", 15, 1\n        END IF\n    END IF\n    RECT 146, 130, 10, 14, 11, 11\n    RECT 164, 130, 10, 14, 11, 11\n    RECT 146, 154, 10, 14, 14, 14\n    RECT 164, 154, 10, 14, 14, 14\n\n    ball_color = 14\n    IF (frame MOD 6) < 2 THEN ball_color = 15\n    IF (frame MOD 6) >= 4 THEN ball_color = 11\n    CIRCLE 160, drop_ball_y, 8, 15, ball_color\n    PSET 157, drop_ball_y - 3, 15\n    PSET 163, drop_ball_y + 2, 12\nEND FUNCTION\n\n\' Draw crowd silhouettes; jump and raise arms using SIN() once secs_remaining = 0\nFUNCTION DrawCrowd(secs_remaining)\n    SHARED frame\n\n    person_x = 6\n    idx = 0\n    WHILE person_x < 316\n        jump_offset = 0\n        IF secs_remaining = 0 THEN\n            jump_offset = ABS(INT(SIN(frame * 16 + idx * 47) * 5))\n        END IF\n        person_y = 191 - jump_offset\n        person_color = 10 + (idx MOD 6)\n        CIRCLE person_x, person_y, 3, 0, person_color\n        RECT person_x - 4, person_y + 3, 8, 9, 0, person_color\n        IF secs_remaining = 0 AND (idx MOD 2 = 0) THEN\n            LINE person_x - 4, person_y + 4, person_x - 6, person_y - 2, person_color\n            LINE person_x + 4, person_y + 4, person_x + 6, person_y - 2, person_color\n        END IF\n        person_x = person_x + 12\n        idx = idx + 1\n    WEND\nEND FUNCTION\n\n\' Draw falling confetti and pulsing New Year banner at midnight\nFUNCTION DrawBanner(secs_remaining)\n    SHARED NUM_CONFETTI, confetti_x, confetti_y, confetti_color, frame\n\n    IF secs_remaining = 0 THEN\n        idx = 0\n        WHILE idx < NUM_CONFETTI\n            PSET INT(confetti_x(idx)), INT(confetti_y(idx)), confetti_color(idx)\n            idx = idx + 1\n        WEND\n        banner_color = 14\n        IF (frame / 6) MOD 2 = 0 THEN banner_color = 12\n        RECT 56, 4, 208, 18, banner_color\n        TEXT 78, 9, "HAPPY NEW YEAR 2027!", 15, 1\n    END IF\nEND FUNCTION\n',
+                "poker.bas":
+                    '\' Ranks labels\nDIM ranks(13)\nranks(0) = "A"\nranks(1) = "2"\nranks(2) = "3"\nranks(3) = "4"\nranks(4) = "5"\nranks(5) = "6"\nranks(6) = "7"\nranks(7) = "8"\nranks(8) = "9"\nranks(9) = "10"\nranks(10) = "J"\nranks(11) = "Q"\nranks(12) = "K"\n\nDIM rank_cnt(13)\n\n\' Four distinct palette colors for the 4 suits\nDIM suit_col(4)\nsuit_col(0) = 12\nsuit_col(1) = 14\nsuit_col(2) = 10\nsuit_col(3) = 1\n\n\' Initialize the deck\nDIM deck(52)\ni = 0\nWHILE i < 52\n    deck(i) = i\n    i = i + 1\nWEND\n\nDIM hand(5)\nDIM held(5)\n\n\' State of the game\n\'  0 -> betting\n\nstate = 0\ncredits = 100\nbet = 1\nrunning = 1\n\nmsg = "SET BET & DEAL"\n\n\' Main loop\nWHILE running\n    \' render the screen\n    CLS\n    TEXT 10, 10, "CREDITS: " + STR(credits), 1500\n    TEXT 180, 10, "BET: " + STR(bet), 1400\n    TEXT 10, 30, msg, 1100\n\n    i = 0\n    WHILE state > 0 AND i < 5\n        suit = INT(hand(i) / 13)\n        rank = hand(i) MOD 13\n        cx = 10+26+i*62\n        cy = 160\n        CIRCLE cx, cy, 26, suit_col(suit), suit_col(suit)\n        CIRCLE cx, cy, 14, 15, 15\n        off = 0\n        IF rank = 9 THEN\n            off = 4\n        END IF\n        TEXT cx - 4 - off, cy - 4, ranks(rank), 0, 15\n\n        IF held(i) THEN\n            TEXT cx - 16, 190, "HOLD", 15\n        END IF\n\n        i = i + 1\n    WEND\n\n    btn = INKEY\n    WHILE btn = ""\n        btn = INKEY\n    WEND\n\n    \' exit with x or q buttons\n    running = btn <> "x" AND btn <> "q"\n\n    \' betting state, before dealing the cards\n    IF state = 0 THEN\n        msg = "SET BET & DEAL"\n        IF btn = "+" OR btn = "=" THEN\n            bet = bet + 1\n        END IF\n        IF btn = "-" OR btn = "_" THEN\n            bet = bet - 1\n        END IF\n        IF bet <= 0 THEN\n            bet = 1\n        END IF\n        IF bet > credits THEN\n            bet = credits\n        END IF\n\n        IF btn = " " THEN\n            \' deal the cards\n            state = 1\n        END IF\n    END IF\n\n    \' shuffle and initial deal\n    IF state = 1 THEN\n        \' shuffle the cards\n        i = 0\n        WHILE i < 52\n            deck(i) = i\n            i = i + 1\n        WEND\n\n        i = 51\n        WHILE i > 0\n            j = INT(RND() * (i + 1))\n            tmp = deck(i)\n            deck(i) = deck(j)\n            deck(j) = tmp\n            i = i - 1\n        WEND\n\n        i = 0\n        WHILE i < 5\n            hand(i) = deck(i)\n            held(i) = 0\n            i = i + 1\n        WEND\n\n        deck_pos = 5\n\n        state = 2\n        credits = credits - bet\n        btn = ""\n    END IF\n\n    \' choose cards to hold\n    IF state = 2 THEN\n        msg = "CHOOSE CARDS TO HOLD"\n        IF btn <> "" THEN\n            i = ASC(btn) - ASC("1")\n            IF i >= 0 AND i < 5 THEN\n                IF held(i) THEN\n                    held(i) = 0\n                ELSE\n                    held(i) = 1\n                END IF\n            END IF\n        END IF\n        IF btn = " " THEN\n            state = 3\n            btn = ""\n        END IF\n    END IF\n\n    \' redeal unheld cards\n    IF state = 3 THEN\n        i = 0\n        WHILE i < 5\n            IF held(i) = 0 THEN\n                hand(i) = deck(deck_pos)\n                deck_pos = deck_pos + 1\n            END IF\n            i = i + 1\n        WEND\n\n        \' we count how many of each rank we have\n        i = 0\n        WHILE i < 13\n            rank_cnt(i) = 0\n            i = i + 1\n        WEND\n\n        i = 0\n        WHILE i < 5\n            r = hand(i) MOD 13\n            rank_cnt(r) = rank_cnt(r) + 1\n            i = i + 1\n        WEND\n\n        \' we check if all the cards are of the same suit\n        suit = INT(hand(0) / 13)\n        flush = 1\n        i = 1\n        WHILE i < 5\n            IF INT(hand(i) / 13) <> suit THEN\n                flush = 0\n            END IF\n            i = i + 1\n        WEND\n\n        pairs = 0\n        high_pair = 0\n        trips = 0\n        quads = 0\n        min_r = 99\n        max_r = -1\n\n        r = 0\n        WHILE r < 13\n            cnt = rank_cnt(r)\n            IF cnt = 2 THEN\n                pairs = pairs + 1\n                IF r = 0 OR r >= 10 THEN\n                    high_pair = 1\n                END IF\n            END IF\n            IF cnt = 3 THEN\n                trips = 1\n            END IF\n            IF cnt = 4 THEN\n                quads = 1\n            END IF\n            IF cnt > 0 THEN\n                IF r < min_r THEN\n                    min_r = r\n                END IF\n                IF r > max_r THEN\n                    max_r = r\n                END IF\n            END IF\n            r = r + 1\n        WEND\n\n        straight = 0\n        royal = 0\n        IF pairs = 0 AND trips = 0 AND quads = 0 THEN\n            IF (max_r - min_r) = 4 THEN\n                straight = 1\n            END IF\n            IF rank_cnt(0) = 1 AND rank_cnt(9) = 1 AND rank_cnt(10) = 1 AND rank_cnt(11) = 1 AND rank_cnt(12) = 1 THEN\n                straight = 1\n                royal = 1\n            END IF\n        END IF\n\n        mult = 0\n        msg = "NO WIN"\n        IF straight = 1 AND flush = 1 AND royal = 1 THEN\n            mult = 250\n            msg = "ROYAL FLUSH!"\n        ELSE IF straight = 1 AND flush = 1 THEN\n            mult = 50\n            msg = "STRAIGHT FLUSH!"\n        ELSE IF quads = 1 THEN\n            mult = 25\n            msg = "FOUR OF A KIND!"\n        ELSE IF trips = 1 AND pairs = 1 THEN\n            mult = 9\n            msg = "FULL HOUSE!"\n        ELSE IF flush = 1 THEN\n            mult = 6\n            msg = "FLUSH!"\n        ELSE IF straight = 1 THEN\n            mult = 4\n            msg = "STRAIGHT!"\n        ELSE IF trips = 1 THEN\n            mult = 3\n            msg = "THREE OF A KIND!"\n        ELSE IF pairs = 2 THEN\n            mult = 2\n            msg = "TWO PAIR!"\n        ELSE IF high_pair = 1 THEN\n            mult = 1\n            msg = "JACKS OR BETTER!"\n        END IF\n\n        win = mult * bet\n        credits = credits + win\n        state = 4\n        btn = ""\n    END IF\n\n    \' show result and wait for next hand\n    IF state = 4 THEN\n        IF btn <> "" THEN\n            msg = "SET BET & DEAL"\n            state = 0\n        END IF\n    END IF\nWEND\n',
+                "pytha.bas":
+                    'PRINT "Computes the length of the hypotenuse (c) of a right triangle, given the length of the other two sides (a and b)"\na = 0\nWHILE a <= 0\n    INPUT "Enter the length of a:", a\n    a = VAL(a)\nWEND\nb = 0\nWHILE b <= 0\n    INPUT "Enter the length of b:", b\n    b = VAL(b)\nWEND\n\nc = SQR(a * a + b * b)\nPRINT ""\nPRINT "The length of the hypotenuse c is ", c\n',
+                "winter32.bas":
+                    "' PRG32-BASIC WINTER VILLAGE\n\n' Moving particles\nNUM_STARS = 35\nDIM stx(35)\nDIM sty(35)\n\nNUM_SMOKE = 16\nDIM smx(16)\nDIM smy(16)\nDIM smage(16)\nDIM smphase(16)\n\nNUM_SNOW = 55\nDIM snx(55)\nDIM sny(55)\nDIM snsp(55)\n\n' initialize particles\ni = 0\nWHILE i < NUM_STARS\n  stx(i) = INT(RND() * 320)\n  sty(i) = INT(RND() * 85)\n  i = i + 1\nWEND\n\ni = 0\nWHILE i < NUM_SMOKE\n  smage(i) = INT(RND() * 64)\n  smphase(i) = INT(RND() * 180)\n  IF i < 8 THEN\n    smx(i) = 92\n    smy(i) = 88 - INT(smage(i) / 2)\n  ELSE\n    smx(i) = 213\n    smy(i) = 114 - INT(smage(i) / 2)\n  END IF\n  i = i + 1\nWEND\n\ni = 0\nWHILE i < NUM_SNOW\n  snx(i) = INT(RND() * 320)\n  sny(i) = INT(RND() * 200)\n  snsp(i) = 1 + INT(RND() * 2)\n  i = i + 1\nWEND\n\n' Reindeer state (runs back and forth across the foreground snow)\nrx = 110\nrdir = 1\n\nframe = 0\n\nkeep_running = 1\ndisplay_fps = 0\n\n' main animation loop\nWHILE keep_running\n  start = TICKS()\n  frame = frame + 1\n\n  ' update reindeer position & direction\n  rx = rx + (rdir * 2)\n  IF rx > 294 THEN\n    rx = 294\n    rdir = -1\n  END IF\n  IF rx < 26 THEN\n    rx = 26\n    rdir = 1\n  END IF\n\n  ' update particles\n  i = 0\n  WHILE i < NUM_SMOKE\n    smage(i) = smage(i) + 1\n    IF frame MOD 2 = 0 THEN\n      smy(i) = smy(i) - 1\n      IF i < 8 THEN\n        smx(i) = smx(i) + SIN((frame * 3) + smphase(i))\n      ELSE\n        smx(i) = smx(i) + SIN((frame * 2) + smphase(i))\n      END IF\n    END IF\n\n    IF smage(i) > 64 THEN\n      smage(i) = 0\n      smphase(i) = INT(RND() * 360)\n      IF i < 8 THEN\n        smx(i) = 92\n        smy(i) = 88\n      ELSE\n        smx(i) = 213\n        smy(i) = 114\n      END IF\n    END IF\n    i = i + 1\n  WEND\n\n  i = 0\n  WHILE i < NUM_SNOW\n    sny(i) = sny(i) + snsp(i)\n    snx(i) = snx(i) + SIN((frame * 2) + (i * 19))\n    IF sny(i) >= 200 THEN\n      sny(i) = 0\n      snx(i) = INT(RND() * 320)\n    END IF\n    IF snx(i) < 0 THEN snx(i) = snx(i) + 320\n    IF snx(i) >= 320 THEN snx(i) = snx(i) - 320\n    i = i + 1\n  WEND\n\n  ' render scene\n  ' sky, twinkling stars and shooting star\n  CLS 1\n  i = 0\n  WHILE i < NUM_STARS\n    sc = 14\n    IF (frame + i * 7) MOD 20 < 6 THEN sc = 7\n    PSET stx(i), sty(i), sc\n    i = i + 1\n  WEND\n\n  ' shooting star for 12 frames every 180\n  ss = frame MOD 180\n  IF ss < 12 THEN\n    sx1 = 215 + (ss * 4)\n    sy1 = 16 + (ss * 2)\n    LINE sx1, sy1, sx1 - 10, sy1 - 5, 7\n    LINE sx1, sy1, sx1 - 5, sy1 - 2, 15\n    PSET sx1, sy1, 14\n  END IF\n\n  ' crescent moon\n  CIRCLE 278, 26, 9, 14, 14\n  CIRCLE 274, 24, 8, 1, 1\n\n  ' mountains\n  ' asymmetric alpine mountain range (3 varied peaks + shaded ridges)\n  ' simple asymmetric mountains (one tall left peak, one smaller right peak)\n  TRI 88, 64, 24, 134, 152, 134, 8, 8\n  TRI 88, 64, 66, 88, 110, 88, 15, 15\n\n  TRI 228, 86, 174, 134, 282, 134, 8, 8\n  TRI 228, 86, 212, 100, 244, 100, 15, 15\n\n  ' snow hills\n  ELLIPSE 70, 148, 120, 26, 7, 15\n  ELLIPSE 250, 150, 120, 26, 7, 15\n  RECT 0, 142, 320, 58, 15, 15\n\n  ' trees with snow\n  RECT 177, 131, 3, 5, 6, 6\n  TRI 178, 113, 170, 131, 186, 131, 2, 2\n  TRI 178, 113, 174, 120, 182, 120, 15, 15\n\n  RECT 22, 144, 4, 8, 6, 6\n  TRI 24, 126, 10, 144, 38, 144, 2, 2\n  TRI 24, 114, 13, 130, 35, 130, 2, 2\n  TRI 24, 103, 16, 117, 32, 117, 2, 2\n  TRI 24, 103, 19, 111, 29, 111, 15, 15\n  LINE 14, 129, 19, 123, 15\n  LINE 34, 129, 29, 123, 15\n  LINE 11, 143, 16, 137, 15\n  LINE 37, 143, 32, 137, 15\n\n  ' stream, mill race and stepping stones\n  ' Main narrow mountain stream\n  TRI 154, 132, 149, 128, 135, 200, 9, 9\n  TRI 153, 128, 136, 200, 174, 200, 9, 9\n  ' Mill race channel placed just BELOW the bridge (y=161..167) so bridge piers sit on solid snow!\n  TRI 144, 160, 114, 161, 142, 167, 9, 9\n  TRI 114, 161, 114, 167, 142, 167, 9, 9\n  ELLIPSE 218, 182, 22, 6, 3, 11\n\n  ' wtepping stones\n  ELLIPSE 246, 160, 4, 1, 8, 7\n  ELLIPSE 234, 162, 4, 1, 8, 7\n  ELLIPSE 220, 163, 4, 1, 8, 7\n  ELLIPSE 206, 161, 4, 1, 8, 7\n  ELLIPSE 193, 159, 4, 1, 8, 7\n  ELLIPSE 181, 157, 4, 1, 8, 7\n\n  ' distant pines in the middle\n  RECT 142, 130, 2, 4, 6, 6\n  TRI 143, 116, 137, 130, 149, 130, 2, 2\n  TRI 143, 116, 140, 121, 146, 121, 15, 15\n\n  RECT 156, 129, 3, 5, 6, 6\n  TRI 157, 111, 149, 129, 165, 129, 2, 2\n  TRI 157, 111, 153, 118, 161, 118, 15, 15\n\n  RECT 167, 131, 2, 4, 6, 6\n  TRI 168, 117, 162, 131, 174, 131, 2, 2\n  TRI 168, 117, 165, 122, 171, 122, 15, 15\n\n  ' bridge and sign post\n  RECT 128, 140, 50, 7, 8, 7\n  CIRCLE 151, 150, 9, 9, 9\n  ARC 151, 150, 10, 11, 170, 8\n  LINE 128, 135, 178, 135, 6\n  LINE 132, 139, 132, 135, 6\n  LINE 153, 139, 153, 135, 6\n  LINE 174, 139, 174, 135, 6\n\n  LINE 191, 145, 191, 157, 6\n  RECT 187, 146, 9, 3, 6, 15\n  PSET 196, 147, 6\n\n  ' street lamp\n  lc = 14\n  IF INT(frame / 6) MOD 9 = 0 THEN lc = 15\n  ELLIPSE 181, 157, 10, 2, 14, 14\n  RECT 178, 155, 6, 2, 8, 8\n  RECT 179, 153, 4, 2, 8, 8\n  LINE 181, 137, 181, 153, 8\n  LINE 178, 137, 184, 137, 8\n  RECT 178, 131, 7, 6, 8, lc\n  LINE 181, 131, 181, 136, 8\n  TRI 181, 127, 176, 131, 186, 131, 8, 8\n  PSET 181, 126, 8\n\n  ' house firelight colors\n  wc1 = 14\n  IF INT(frame / 7) MOD 5 = 0 THEN wc1 = 12\n  wc2 = 14\n  IF INT((frame + 19) / 11) MOD 4 = 0 THEN wc2 = 12\n  wc3 = 14\n  IF INT((frame + 41) / 13) MOD 6 = 0 THEN wc3 = 12\n\n  ' left building: two story mill house\n  RECT 90, 90, 6, 18, 7, 4\n  RECT 52, 132, 66, 24, 8, 7\n  RECT 56, 118, 58, 15, 8, 6\n  TRI 85, 100, 48, 118, 122, 118, 15, 8\n  LINE 85, 100, 48, 118, 15\n  LINE 85, 100, 122, 118, 15\n\n  CIRCLE 85, 111, 4, 6, wc1\n  RECT 64, 122, 10, 7, 15, 14\n  RECT 96, 122, 10, 7, 15, wc2\n  RECT 64, 141, 9, 15, 8, 6\n  RECT 82, 138, 12, 9, 6, wc1\n  LINE 88, 138, 88, 146, 6\n\n  ' moving wheel watermill\n  wx = 122\n  wy = 150\n  wr = 13\n  ang = (frame * 2) MOD 360\n  CIRCLE wx, wy, wr, 6\n  CIRCLE wx, wy, wr - 3, 6\n  sp = 0\n  WHILE sp < 8\n    a = ang + (sp * 45)\n    dx = COS(a) * (wr + 2)\n    dy = SIN(a) * (wr + 2)\n    LINE wx, wy, wx + dx, wy + dy, 6\n    sp = sp + 1\n  WEND\n  CIRCLE wx, wy, 4, 8, 7\n  PSET wx - 6 + INT(RND() * 14), wy + wr + INT(RND() * 3), 3\n  PSET wx - 8 + INT(RND() * 16), wy + wr + 1 + INT(RND() * 3), 15\n  PSET wx - 4 + INT(RND() * 10), wy + wr + INT(RND() * 2), 15\n\n  ' timber fence\n  LINE 12, 169, 58, 173, 6\n  LINE 12, 173, 58, 177, 6\n  fp = 0\n  WHILE fp < 4\n    fx = 14 + (fp * 14)\n    fy = 166 + fp\n    RECT fx, fy, 2, 11, 6, 6\n    PSET fx, fy - 1, 15\n    PSET fx + 1, fy - 1, 15\n    fp = fp + 1\n  WEND\n\n  ' village well\n  wellx = 84\n  welly = 179\n  RECT wellx - 9, welly, 18, 8, 8, 7\n  ELLIPSE wellx, welly, 9, 2, 8, 0\n  LINE wellx - 9, welly + 4, wellx + 9, welly + 4, 8\n  LINE wellx - 3, welly, wellx - 3, welly + 4, 8\n  LINE wellx + 4, welly + 4, wellx + 4, welly + 8, 8\n  LINE wellx - 7, welly - 11, wellx - 7, welly, 6\n  LINE wellx + 7, welly - 11, wellx + 7, welly, 6\n  LINE wellx - 7, welly - 9, wellx + 7, welly - 9, 6\n  LINE wellx, welly - 9, wellx, welly - 4, 7\n  RECT wellx - 2, welly - 4, 4, 3, 6, 6\n  TRI wellx, welly - 18, wellx - 11, welly - 11, wellx + 11, welly - 11, 15, 6\n  LINE wellx, welly - 18, wellx - 11, welly - 11, 15\n  LINE wellx, welly - 18, wellx + 11, welly - 11, 15\n\n  ' right building\n  RECT 210, 116, 7, 18, 7, 4\n  RECT 206, 136, 62, 20, 8, 7\n  TRI 232, 121, 200, 136, 274, 136, 15, 6\n  LINE 232, 121, 200, 136, 15\n  LINE 232, 121, 274, 136, 15\n\n  RECT 247, 143, 10, 13, 8, 6\n  ARC 252, 145, 6, 0, 180, 6, 6\n  ARC 252, 145, 6, 0, 180, 8\n  RECT 214, 141, 18, 8, 6, wc3\n  LINE 220, 141, 220, 148, 6\n  LINE 226, 141, 226, 148, 6\n\n  CIRCLE 271, 154, 2, 8, 6\n  CIRCLE 275, 154, 2, 8, 6\n  CIRCLE 273, 151, 2, 8, 6\n\n  ' snowman\n  sx = 258\n  CIRCLE sx, 179, 7, 7, 15\n  CIRCLE sx, 169, 5, 7, 15\n  CIRCLE sx, 161, 4, 7, 15\n  RECT sx - 4, 164, 8, 2, 4, 4\n  LINE sx + 2, 165, sx + 4, 170, 4\n  PSET sx - 2, 160, 0\n  PSET sx + 1, 160, 0\n  LINE sx - 1, 162, sx - 5, 162, 12\n  PSET sx, 168, 0\n  PSET sx, 171, 0\n  LINE sx - 5, 168, sx - 11, 164, 6\n  LINE sx + 5, 168, sx + 11, 164, 6\n\n  ' far-right alpine pine tree & leaning wooden sled (x = 282..314)\n  ' Snow-dusted pine tree framing the right hillside (x=298)\n  RECT 296, 148, 4, 8, 6, 6\n  TRI 298, 130, 284, 148, 312, 148, 2, 2\n  TRI 298, 118, 287, 134, 309, 134, 2, 2\n  TRI 298, 107, 290, 121, 306, 121, 2, 2\n  TRI 298, 107, 293, 115, 303, 115, 15, 15\n  LINE 288, 133, 293, 127, 15\n  LINE 308, 133, 303, 127, 15\n  LINE 285, 147, 290, 141, 15\n  LINE 311, 147, 306, 141, 15\n\n  ' Wooden winter sled parked beside the snowman (x=282..294, y=174..184)\n  LINE 282, 183, 293, 183, 8          ' Steel runner\n  ARC 293, 181, 2, 270, 90, 8          ' Curved front runner tip\n  LINE 284, 180, 284, 183, 6           ' Rear strut\n  LINE 291, 180, 291, 183, 6           ' Front strut\n  RECT 282, 178, 12, 2, 4, 4           ' Red-painted wooden seat\n\n  ' reindeer running left and right\n  gphase = (frame * 24) MOD 360\n  rbounce = ABS(SIN(gphase)) * 2\n\n  ' jump arc when crossing the stream\n  leap = 0\n  IF rx >= 108 AND rx <= 198 THEN\n    dist = ABS(rx - 153)\n    leap = INT(((45 - dist) * (45 - dist)) / 250)\n  END IF\n\n  ry = 191 - rbounce - leap\n  leg1 = SIN(gphase) * 3\n  leg2 = COS(gphase) * 3\n\n  IF leap > 2 THEN\n    ' Airborne leaping pose: hind legs trail backward, front knees tuck forward!\n    ' Far-side bent legs (color 8)\n    LINE rx - (rdir * 4), ry + 2, rx - (rdir * 8), ry + 4, 8\n    LINE rx - (rdir * 8), ry + 4, rx - (rdir * 11), ry + 6, 8\n    LINE rx + (rdir * 4), ry + 2, rx + (rdir * 8), ry + 3, 8\n    LINE rx + (rdir * 8), ry + 3, rx + (rdir * 6), ry + 6, 8\n\n    ' Body and tail\n    ELLIPSE rx, ry, 7, 3, 6, 6\n    PSET rx - (rdir * 8), ry - 2, 15\n    PSET rx - (rdir * 7), ry - 2, 7\n\n    ' Near-side bent legs (color 6)\n    LINE rx - (rdir * 5), ry + 2, rx - (rdir * 9), ry + 5, 6\n    LINE rx - (rdir * 9), ry + 5, rx - (rdir * 12), ry + 7, 6\n    LINE rx + (rdir * 3), ry + 2, rx + (rdir * 8), ry + 4, 6\n    LINE rx + (rdir * 8), ry + 4, rx + (rdir * 6), ry + 7, 6\n  ELSE\n    ' Ground galloping pose\n    ' Far-side legs (color 8)\n    LINE rx - (rdir * 4), ry + 2, rx - (rdir * 4) - leg2, ry + 7, 8\n    LINE rx + (rdir * 4), ry + 2, rx + (rdir * 4) + leg1, ry + 7, 8\n\n    ' Body and tail\n    ELLIPSE rx, ry, 7, 3, 6, 6\n    PSET rx - (rdir * 8), ry - 2, 15\n    PSET rx - (rdir * 7), ry - 2, 7\n\n    ' Near-side legs (color 6)\n    LINE rx - (rdir * 5), ry + 2, rx - (rdir * 5) + leg1, ry + 7, 6\n    LINE rx + (rdir * 3), ry + 2, rx + (rdir * 3) - leg2, ry + 7, 6\n  END IF\n\n  ' neck with red winter collar\n  TRI rx + (rdir * 4), ry - 1, rx + (rdir * 7), ry - 6, rx + (rdir * 8), ry, 6, 6\n  LINE rx + (rdir * 4), ry - 2, rx + (rdir * 7), ry - 1, 4\n\n  ' head\n  hx = rx + (rdir * 8)\n  hy = ry - 6\n  ELLIPSE hx, hy, 3, 2, 6, 6\n  PSET hx + (rdir * 3), hy, 6\n  PSET hx + (rdir * 3), hy - 1, 0\n  PSET hx, hy - 1, 0\n\n  ' antlers\n  LINE hx - rdir, hy - 2, hx - (rdir * 3), hy - 7, 7\n  LINE hx - (rdir * 2), hy - 4, hx, hy - 6, 7\n  LINE hx, hy - 2, hx + rdir, hy - 7, 7\n  LINE hx + rdir, hy - 5, hx + (rdir * 3), hy - 6, 7\n\n  ' chimney smoke\n  i = 0\n  WHILE i < NUM_SMOKE\n    sc = 7\n    rad = 2\n    IF smage(i) > 36 THEN\n      sc = 8\n      rad = 3\n    END IF\n    CIRCLE smx(i), smy(i), rad, sc, sc\n    i = i + 1\n  WEND\n\n  ' falling snowflakes\n  i = 0\n  WHILE i < NUM_SNOW\n    PSET snx(i), sny(i), 15\n    i = i + 1\n  WEND\n\n  ' greeting banner\n  TEXT 100, 30, \"HAPPY HOLIDAYS!\", 15, 1\n  TEXT 116, 42, \"PRG32-BASIC\", 14, 1\n\n  ' blinking lights on the left building\n  blink = INT(frame / 12) MOD 2\n  lx = 52\n  WHILE lx <= 118\n    ' Compute Y along the two roof slopes\n    IF lx <= 85 THEN\n      ly = 118 - INT((lx - 48) / 2)\n    ELSE\n      ly = 100 + INT((lx - 85) / 2)\n    END IF\n    ' Alternate festive bulb colors every 6 pixels\n    bidx = (INT(lx / 6) + blink) MOD 4\n    bc = 14\n    IF bidx = 1 THEN bc = 4\n    IF bidx = 2 THEN bc = 11\n    IF bidx = 3 THEN bc = 10\n    CIRCLE lx, ly + 1, 1, bc, bc\n    lx = lx + 6\n  WEND\n\n  ' blinking lights on the right building\n  lx = 204\n  WHILE lx <= 270\n    IF lx <= 232 THEN\n      ly = 136 - INT(((lx - 200) * 15) / 32)\n    ELSE\n      ly = 121 + INT(((lx - 232) * 15) / 42)\n    END IF\n    bidx = (INT(lx / 6) + blink) MOD 4\n    bc = 14\n    IF bidx = 1 THEN bc = 4\n    IF bidx = 2 THEN bc = 11\n    IF bidx = 3 THEN bc = 10\n    CIRCLE lx, ly + 1, 1, bc, bc\n    lx = lx + 6\n  WEND\n\n  time_taken = TICKS() - start\n  WHILE time_taken < 80\n      time_taken = TICKS() - start\n  WEND\n  IF display_fps THEN\n    TEXT 10, 190, \"Time taken: \" + STR(time_taken) + \" FPS: \" + STR(1000/time_taken), 0, 15\n  END IF\n\n  k = INKEY\n  IF k = \"q\" THEN keep_running = 0\n  IF k = \"f\" THEN\n    IF display_fps THEN\n      display_fps = 0\n    ELSE\n      display_fps = 1\n    END IF\n  END IF\nWEND\n",
+            };
+            const SEEDED_KEY = "prg32_fs_seeded_v1";
+            function seedExamples() {
+                if (localStorage.getItem(SEEDED_KEY)) return;
+                for (const [name, content] of Object.entries(
+                    BUILTIN_EXAMPLES,
+                )) {
+                    if (localStorage.getItem(FS_PREFIX + name) === null) {
+                        try {
+                            localStorage.setItem(FS_PREFIX + name, content);
+                        } catch (e) {
+                            break;
+                        }
+                    }
+                }
+                localStorage.setItem(SEEDED_KEY, "1");
+            }
+            seedExamples();
 
             renderFileList(true);
             setInterval(() => renderFileList(false), 1000);
@@ -1172,6 +1260,24 @@
                     let simEnabled = true;
                     webCalibrate();
                     basicInit();
+
+                    pushCommand = (cmd) => {
+                        for (let i = 0; i < cmd.length; i++) {
+                            const code = cmd.charCodeAt(i);
+                            if (code >= 32 && code <= 126) webPushKey(code);
+                        }
+                        webPushKey(KEY_ENTER);
+                    };
+
+                    const runFile = (
+                        new URLSearchParams(window.location.search).get(
+                            "run",
+                        ) || ""
+                    ).trim();
+                    if (runFile && runFile.length <= MAX_NAME_LEN) {
+                        pushCommand("RUN " + runFile);
+                    }
+
                     canvas.focus();
 
                     let nextFrameAt = performance.now();
@@ -1180,7 +1286,9 @@
                     simBtn.addEventListener("click", () => {
                         simEnabled = !simEnabled;
                         webSetSimEnabled(simEnabled ? 1 : 0);
-                        simBtn.textContent = simEnabled ? "SPEED: 400MHZ" : "SPEED: MAX";
+                        simBtn.textContent = simEnabled
+                            ? "SPEED: 400MHZ"
+                            : "SPEED: MAX";
                         nextFrameAt = performance.now();
                         lastWallMs = nextFrameAt;
                         canvas.focus();
@@ -1214,9 +1322,17 @@
                             e.key === "Tab" ||
                             e.key === " " ||
                             (e.ctrlKey &&
-                                ["c", "o", "x", "g", "k", "a", "e", "y", "v"].includes(
-                                    e.key.toLowerCase(),
-                                ))
+                                [
+                                    "c",
+                                    "o",
+                                    "x",
+                                    "g",
+                                    "k",
+                                    "a",
+                                    "e",
+                                    "y",
+                                    "v",
+                                ].includes(e.key.toLowerCase()))
                         ) {
                             e.preventDefault();
                         }
@@ -1257,7 +1373,10 @@
                         const realExecMs = performance.now() - t0;
 
                         const waitMs = webEndFrame(realExecMs, wallDelta);
-                        nextFrameAt = waitMs > 0 ? Math.max(now, nextFrameAt) + waitMs : now;
+                        nextFrameAt =
+                            waitMs > 0
+                                ? Math.max(now, nextFrameAt) + waitMs
+                                : now;
                     }
                     requestAnimationFrame(frame);
                 },

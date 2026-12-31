@@ -194,7 +194,8 @@ else()
   set(RAW_BIN     "${CMAKE_CURRENT_BINARY_DIR}/cartridge.bin")
   set(FINAL_PRG32 "${CMAKE_CURRENT_BINARY_DIR}/basic.prg32")
 
-  add_custom_command(TARGET cartridge.elf POST_BUILD
+  add_custom_command(
+        OUTPUT "${RAW_BIN}" "${FINAL_PRG32}"
         COMMAND "${CMAKE_OBJCOPY}" -O binary $<TARGET_FILE:cartridge.elf> "${RAW_BIN}"
         COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/hacks/pack_cart.py"
                 --prg32-root "${PRG32_HOME}"
@@ -203,6 +204,9 @@ else()
                 --bin "${RAW_BIN}"
                 --name "PRG32-BASIC"
                 --out "${FINAL_PRG32}"
+        DEPENDS cartridge.elf "${CMAKE_CURRENT_SOURCE_DIR}/hacks/pack_cart.py"
         COMMENT "Packing CART_HEADER_V2 -> ${FINAL_PRG32}"
     )
+
+  add_custom_target(pack_cartridge ALL DEPENDS "${FINAL_PRG32}")
 endif()
