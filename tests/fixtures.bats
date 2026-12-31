@@ -9,52 +9,57 @@ run_bas() {
     run --separate-stderr timeout 2 "$BIN" --headless "$1"
 }
 
-@test "examples/hello.bas prints Hello World" {
-    run_bas "${ROOT}/examples/hello.bas"
+@test "examples/01_hello.bas prints Hello World" {
+    run_bas "${ROOT}/examples/01_hello.bas"
     [ "$status" -eq 0 ]
     [ "$output" = "Hello World" ]
 }
 
-@test "examples/sum.bas prints 3" {
-    run_bas "${ROOT}/examples/sum.bas"
+@test "examples/02_variables_math.bas prints arithmetic and precedence" {
+    run_bas "${ROOT}/examples/02_variables_math.bas"
     [ "$status" -eq 0 ]
-    [ "$output" = "3" ]
+    [ "$output" = $'13\n7\n30\n3\n1\n7\n9\n6.2832' ]
 }
 
-@test "examples/math.bas prints arithmetic results" {
-    run_bas "${ROOT}/examples/math.bas"
+@test "examples/04_conditions.bas branches with ELSE IF and logic" {
+    run_bas "${ROOT}/examples/04_conditions.bas"
     [ "$status" -eq 0 ]
-    [ "$output" = $'2\n0\n4\n3\n1' ]
+    [ "$output" = $'Grade: B\nPassed' ]
 }
 
-@test "examples/precedence.bas respects operator precedence" {
-    run_bas "${ROOT}/examples/precedence.bas"
-    [ "$status" -eq 0 ]
-    [ "$output" = $'7\n9' ]
-}
-
-@test "examples/while.bas sums 1..100" {
-    run_bas "${ROOT}/examples/while.bas"
+@test "examples/05_loops.bas sums 1..100" {
+    run_bas "${ROOT}/examples/05_loops.bas"
     [ "$status" -eq 0 ]
     [ "$output" = "5050" ]
 }
 
-@test "examples/val.bas parses integer and real strings" {
-    run_bas "${ROOT}/examples/val.bas"
+@test "examples/06_arrays.bas sums DIM array" {
+    run_bas "${ROOT}/examples/06_arrays.bas"
     [ "$status" -eq 0 ]
-    [[ "${lines[0]}" = "1" ]]
-    [[ "${lines[1]}" = 2.3* ]]
-    [[ "${lines[2]}" = 3.3* ]]
+    [ "$output" = "85" ]
 }
 
-@test "examples/synerr.bas fails with syntax error" {
-    run_bas "${ROOT}/examples/synerr.bas"
+@test "examples/07_strings.bas converts ASC, STR, VAL" {
+    run_bas "${ROOT}/examples/07_strings.bas"
+    [ "$status" -eq 0 ]
+    [[ "${lines[0]}" = "Code of A: 65" ]]
+    [[ "${lines[1]}" = 14.5* ]]
+}
+
+@test "examples/09_functions.bas demonstrates FUNCTION, SHARED, recursion" {
+    run_bas "${ROOT}/examples/09_functions.bas"
+    [ "$status" -eq 0 ]
+    [ "$output" = $'Score: 20\nClamp: 100\nFact(5): 120' ]
+}
+
+@test "synerr.bas fails with syntax error" {
+    run_bas "${BATS_TEST_DIRNAME}/synerr.bas"
     [ "$status" -ne 0 ]
     [[ "$stderr" == *"SYNTAX ERROR"* ]]
 }
 
-@test "examples/diverr.bas fails with division by zero" {
-    run_bas "${ROOT}/examples/diverr.bas"
+@test "diverr.bas fails with division by zero" {
+    run_bas "${BATS_TEST_DIRNAME}/diverr.bas"
     [ "$status" -ne 0 ]
     [[ "$stderr" == *"DIVISION BY 0"* ]]
 }
@@ -93,7 +98,7 @@ run_bas() {
     cd "$ROOT"
     run_bas "${BATS_TEST_DIRNAME}/files.bas"
     [ "$status" -eq 0 ]
-    [ "$output" = $'PRINT "Hello World"\n0\n0' ]
+    [ "$output" = $'\x27 01: Hello World and comments\n0\n0' ]
 }
 
 @test "functions: SHARED, locals, RETURN, recursion, mutual recursion, strings" {

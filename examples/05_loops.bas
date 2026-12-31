@@ -1,8 +1,8 @@
+' 05: WHILE ... WEND loops
 sum = 0
-n = 100
 i = 1
 
-WHILE i <= n
+WHILE i <= 100
     sum = sum + i
     i = i + 1
 WEND

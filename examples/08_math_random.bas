@@ -1,0 +1,8 @@
+' 08: Math, randomness, and timing
+PRINT ABS(-7)
+PRINT INT(3.9)
+PRINT SQR(16)
+PRINT SIN(90)
+PRINT COS(0)
+PRINT RND()
+PRINT TICKS()
