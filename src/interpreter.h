@@ -17,6 +17,7 @@ typedef struct interpreter {
     SHELL_COMMAND;
 
     symbol_table_t symbol_table;
+    func_table_t func_table;
     input_handler_t input_handler;
     ast_node_t* program;
     ast_node_t* program_counter;

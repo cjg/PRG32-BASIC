@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
 #include "arena.h"
@@ -28,8 +29,45 @@ typedef struct {
     token_t current;
     token_t peek_token;
     symbol_table_t* symbol_table;
+    symbol_table_t* local_table;
+    symbol_table_t* shared_table;
+    func_table_t* func_table;
     bool has_error;
 } parser_ctx_t;
+
+static error_t resolve_var_slot(parser_ctx_t* parser, uint8_t* out_slot, const char* name, size_t len) {
+    if (parser->local_table == NULL) {
+        return symbol_table_get_or_create(out_slot, parser->symbol_table, name, len);
+    }
+    if (parser->shared_table && symbol_exists(parser->shared_table, name, len)) {
+        return symbol_table_get_or_create(out_slot, parser->symbol_table, name, len);
+    }
+    error_t err = symbol_table_get_or_create(out_slot, parser->local_table, name, len);
+    if (!err.is_error) {
+        *out_slot |= VAR_LOCAL_FLAG;
+    }
+    return err;
+}
+
+static bool var_exists(parser_ctx_t* parser, const char* name, size_t len) {
+    if (parser->local_table == NULL) {
+        return symbol_exists(parser->symbol_table, name, len);
+    }
+    if (parser->shared_table && symbol_exists(parser->shared_table, name, len)) {
+        return symbol_exists(parser->symbol_table, name, len);
+    }
+    return symbol_exists(parser->local_table, name, len);
+}
+
+static int find_user_func(const func_table_t* ft, const char* name, size_t len) {
+    if (!ft || !ft->items) return -1;
+    for (uint16_t i = 0; i < ft->count; i++) {
+        if (strlen(ft->items[i].name) == len && strncasecmp(ft->items[i].name, name, len) == 0) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
 
 typedef enum {
     PREC_NONE = 0,
@@ -161,7 +199,7 @@ static error_t parse_prefix(parser_ctx_t* parser, expr_node_t* node) {
 
     if (tok.type == TOKEN_IDENTIFIER) {
         if (parser->peek_token.type == TOKEN_LPAREN) {
-            if (symbol_exists(parser->symbol_table, parser->current.start, parser->current.length)) {
+            if (var_exists(parser, parser->current.start, parser->current.length)) {
                 // array dereference
                 parser_advance(parser);
                 return parse_array_deref(parser, node, tok);
@@ -172,8 +210,7 @@ static error_t parse_prefix(parser_ctx_t* parser, expr_node_t* node) {
         }
         node->type = EXPR_VARIABLE;
         node->line_number = tok.line_number;
-        CHECK_ERR_WITH(symbol_table_get_or_create(&node->data.var_slot, parser->symbol_table, tok.start, tok.length),
-                       &tok);
+        CHECK_ERR_WITH(resolve_var_slot(parser, &node->data.var_slot, tok.start, tok.length), &tok);
         parser_advance(parser);
         return SUCCESS();
     }
@@ -231,8 +268,7 @@ static error_t parse_array_deref(parser_ctx_t* parser, expr_node_t* deref, token
     }
 
     uint8_t var_slot;
-    CHECK_ERR_WITH(symbol_table_get_or_create(&var_slot, parser->symbol_table, ident.start, ident.length),
-                   &parser->current);
+    CHECK_ERR_WITH(resolve_var_slot(parser, &var_slot, ident.start, ident.length), &parser->current);
 
     expr_node_t* index = arena_alloc(sizeof(expr_node_t));
     CHECK_OOM_ERROR(index, &parser->current);
@@ -258,15 +294,20 @@ static error_t parse_call(parser_ctx_t* parser, expr_node_t* call, token_t ident
     memcpy(fn, ident.start, ident.length);
 
     enum builtin_fn_id id;
-    if (!builtin_function_id(&id, fn)) {
-        return ERROR(&ident, "FUNCTION NOT FOUND");
-    }
-
+    int user_fn_id = -1;
+    bool is_builtin = builtin_function_id(&id, fn);
     arena_free(fn);
 
-    call->type = EXPR_CALL;
+    if (!is_builtin) {
+        user_fn_id = find_user_func(parser->func_table, ident.start, ident.length);
+        if (user_fn_id < 0) {
+            return ERROR(&ident, "FUNCTION NOT FOUND");
+        }
+    }
+
+    call->type = is_builtin ? EXPR_CALL : EXPR_USER_CALL;
     call->line_number = ident.line_number;
-    call->data.call.fn_id = id;
+    call->data.call.fn_id = is_builtin ? (int)id : user_fn_id;
     call->data.call.arg_count = 0;
     call->data.call.args = NULL;
 
@@ -290,6 +331,11 @@ static error_t parse_call(parser_ctx_t* parser, expr_node_t* call, token_t ident
 
     if (!parser_match(parser, TOKEN_RPAREN)) {
         return ERROR_AT_LINE(parser->current.line_number, "EXPECTED )");
+    }
+
+    if (call->type == EXPR_USER_CALL &&
+        call->data.call.arg_count != parser->func_table->items[call->data.call.fn_id].arity) {
+        return ERROR(&ident, "ARG COUNT MISMATCH");
     }
 
     return SUCCESS();
@@ -438,6 +484,22 @@ parse_statement_next:
     (*node)->line_number = parser->current.line_number;
     (*node)->next = NULL;
 
+    if (parser->current.type == TOKEN_KW_FUNCTION) {
+        return ERROR_AT_LINE(parser->current.line_number, "FUNCTION MUST BE TOP-LEVEL");
+    }
+
+    if (parser->current.type == TOKEN_KW_RETURN) {
+        parser_advance(parser);
+        return_stmt_t* ret;
+        CHECK_ERR(alloc_ast_node_data((void**)&ret, *node, NODE_RETURN, sizeof(return_stmt_t)));
+        if (parser->current.type == TOKEN_NEWLINE || parser->current.type == TOKEN_EOF) {
+            ret->has_expr = false;
+            return SUCCESS();
+        }
+        ret->has_expr = true;
+        return parse_expression(parser, &ret->expr);
+    }
+
     // Assignment: var = expr
     if (parser->current.type == TOKEN_IDENTIFIER && parser->peek_token.type == TOKEN_ASSIGN) {
         token_t id_token = parser->current;
@@ -447,8 +509,7 @@ parse_statement_next:
             assign_stmt_t* assign;
             CHECK_ERR(alloc_ast_node_data((void**)&assign, *node, NODE_ASSIGN, sizeof(assign_stmt_t)));
             assign->index = NULL;
-            error_t err = symbol_table_get_or_create(&assign->var_slot, parser->symbol_table, id_token.start,
-                                                     id_token.length);
+            error_t err = resolve_var_slot(parser, &assign->var_slot, id_token.start, id_token.length);
             if (err.is_error) {
                 arena_free(*node);
                 return err;
@@ -460,10 +521,9 @@ parse_statement_next:
     // assignment: var(expr) = expr
     // first we check IDENT LPAREN and existence if IDENT
     if (parser->current.type == TOKEN_IDENTIFIER && parser->peek_token.type == TOKEN_LPAREN &&
-        symbol_exists(parser->symbol_table, parser->current.start, parser->current.length)) {
+        var_exists(parser, parser->current.start, parser->current.length)) {
         uint8_t var_slot;
-        error_t err = symbol_table_get_or_create(&var_slot, parser->symbol_table, parser->current.start,
-                                                 parser->current.length);
+        error_t err = resolve_var_slot(parser, &var_slot, parser->current.start, parser->current.length);
         if (err.is_error) {
             return err;
         }
@@ -566,8 +626,7 @@ parse_statement_next:
             return ERROR_AT_LINE(parser->current.line_number, "EXPECTED IDENTIFIER");
         }
         uint8_t var_slot;
-        CHECK_ERR_WITH(symbol_table_get_or_create(&var_slot, parser->symbol_table, parser->current.start,
-                                                  parser->current.length),
+        CHECK_ERR_WITH(resolve_var_slot(parser, &var_slot, parser->current.start, parser->current.length),
                        &parser->current);
         input_stmt_t* input_stmt;
         CHECK_ERR(alloc_ast_node_data((void**)&input_stmt, *node, NODE_INPUT, sizeof(input_stmt_t)));
@@ -613,6 +672,9 @@ parse_statement_next:
     // array initialization, expected: DIM x(2) <-> TOKEN_KW_DIM TOKEN_IDENT TOKEN_LPAREN TOKEN_INT_LITERAL TOKEN_RPAREN
 
     if (parser->current.type == TOKEN_KW_DIM) {
+        if (parser->local_table != NULL) {
+            return ERROR_AT_LINE(parser->current.line_number, "DIM NOT ALLOWED IN FUNCTION");
+        }
         parser_advance(parser);
         // after DIM there should be an identifier
         if (parser->current.type != TOKEN_IDENTIFIER) {
@@ -911,9 +973,193 @@ parse_statement_next:
     return ERROR_AT_LINE(parser->current.line_number, "UNEXPECTED TOKEN");
 }
 
-error_t parser_parse(ast_node_t** program, const char* src, size_t len, symbol_table_t* symbol_table) {
+static error_t prescan_functions(const char* src, size_t len, func_table_t* func_table) {
+    func_table->items = NULL;
+    func_table->count = 0;
+
+    lexer_t lex;
+    lexer_init(&lex, src, len);
+    int depth = 0;
+    uint16_t count = 0;
+    for (token_t tok = lexer_next(&lex); tok.type != TOKEN_EOF; tok = lexer_next(&lex)) {
+        if (tok.type == TOKEN_KW_FUNCTION && depth == 0) {
+            count++;
+        }
+        if (tok.type == TOKEN_KW_IF || tok.type == TOKEN_KW_WHILE || tok.type == TOKEN_KW_FUNCTION) {
+            depth++;
+        } else if ((tok.type == TOKEN_KW_END || tok.type == TOKEN_KW_WEND) && depth > 0) {
+            depth--;
+        }
+    }
+    if (count == 0) {
+        return SUCCESS();
+    }
+
+    func_table->items = arena_alloc(sizeof(user_func_t) * count);
+    if (!func_table->items) {
+        return ERROR_AT_LINE(1, "OUT OF MEMORY");
+    }
+    memset(func_table->items, 0, sizeof(user_func_t) * count);
+
+    lexer_init(&lex, src, len);
+    depth = 0;
+    for (token_t tok = lexer_next(&lex); tok.type != TOKEN_EOF; tok = lexer_next(&lex)) {
+        if (tok.type == TOKEN_KW_FUNCTION && depth == 0) {
+            depth++;
+            token_t ident = lexer_next(&lex);
+            if (ident.type != TOKEN_IDENTIFIER) {
+                return ERROR_AT_LINE(ident.line_number, "EXPECTED FUNCTION NAME");
+            }
+            char* name = arena_alloc(ident.length + 1);
+            if (!name) return ERROR_AT_LINE(ident.line_number, "OUT OF MEMORY");
+            memcpy(name, ident.start, ident.length);
+            name[ident.length] = '\0';
+
+            enum builtin_fn_id dummy_id;
+            if (builtin_function_id(&dummy_id, name) || find_user_func(func_table, name, ident.length) >= 0) {
+                return ERROR(&ident, "FUNCTION ALREADY DEFINED");
+            }
+
+            token_t lparen = lexer_next(&lex);
+            if (lparen.type != TOKEN_LPAREN) {
+                return ERROR_AT_LINE(lparen.line_number, "EXPECTED (");
+            }
+
+            uint8_t arity = 0;
+            token_t p = lexer_next(&lex);
+            if (p.type != TOKEN_RPAREN) {
+                for (;;) {
+                    if (p.type != TOKEN_IDENTIFIER) {
+                        return ERROR_AT_LINE(p.line_number, "EXPECTED PARAMETER");
+                    }
+                    arity++;
+                    if (arity > BASIC_MAX_CALL_ARGS) {
+                        return ERROR_AT_LINE(p.line_number, "TOO MANY PARAMETERS");
+                    }
+                    p = lexer_next(&lex);
+                    if (p.type == TOKEN_COMMA) {
+                        p = lexer_next(&lex);
+                        continue;
+                    }
+                    if (p.type == TOKEN_RPAREN) {
+                        break;
+                    }
+                    return ERROR_AT_LINE(p.line_number, "EXPECTED )");
+                }
+            }
+
+            user_func_t* fn = &func_table->items[func_table->count++];
+            fn->name = name;
+            fn->arity = arity;
+            fn->local_count = arity;
+            fn->body = NULL;
+            continue;
+        }
+        if (tok.type == TOKEN_KW_IF || tok.type == TOKEN_KW_WHILE || tok.type == TOKEN_KW_FUNCTION) {
+            depth++;
+        } else if ((tok.type == TOKEN_KW_END || tok.type == TOKEN_KW_WEND) && depth > 0) {
+            depth--;
+        }
+    }
+    return SUCCESS();
+}
+
+static error_t parse_function_def(parser_ctx_t* parser) {
+    parser_advance(parser);  // FUNCTION
+    token_t ident = parser->current;
+    int fn_id = find_user_func(parser->func_table, ident.start, ident.length);
+    if (fn_id < 0) {
+        return ERROR(&ident, "FUNCTION NOT FOUND");
+    }
+    user_func_t* fn = &parser->func_table->items[fn_id];
+    parser_advance(parser);  // ident
+    parser_advance(parser);  // '('
+
+    symbol_table_t local_table;
+    symbol_table_t shared_table;
+    symbol_table_init(&local_table);
+    symbol_table_init(&shared_table);
+
+    if (parser->current.type != TOKEN_RPAREN) {
+        do {
+            uint8_t slot;
+            CHECK_ERR_WITH(
+                    symbol_table_get_or_create(&slot, &local_table, parser->current.start, parser->current.length),
+                    &parser->current);
+            parser_advance(parser);
+        } while (parser_match(parser, TOKEN_COMMA));
+    }
+    parser_advance(parser);  // ')'
+
+    while (parser->current.type == TOKEN_NEWLINE) {
+        parser_advance(parser);
+    }
+
+    while (parser->current.type == TOKEN_KW_SHARED) {
+        parser_advance(parser);
+        do {
+            if (parser->current.type != TOKEN_IDENTIFIER) {
+                return ERROR_AT_LINE(parser->current.line_number, "EXPECTED IDENTIFIER");
+            }
+            if (symbol_exists(&local_table, parser->current.start, parser->current.length)) {
+                return ERROR_AT_LINE(parser->current.line_number, "SHARED CONFLICTS WITH PARAMETER");
+            }
+            uint8_t dummy;
+            CHECK_ERR_WITH(
+                    symbol_table_get_or_create(&dummy, &shared_table, parser->current.start, parser->current.length),
+                    &parser->current);
+            parser_advance(parser);
+        } while (parser_match(parser, TOKEN_COMMA));
+
+        while (parser->current.type == TOKEN_NEWLINE) {
+            parser_advance(parser);
+        }
+    }
+
+    parser->local_table = &local_table;
+    parser->shared_table = &shared_table;
+
+    ast_node_t head_dummy = {0};
+    ast_node_t* curr = &head_dummy;
+    for (;;) {
+        while (parser->current.type == TOKEN_NEWLINE) {
+            parser_advance(parser);
+        }
+        if (parser->current.type == TOKEN_KW_END || parser->current.type == TOKEN_EOF) {
+            break;
+        }
+        ast_node_t* stmt;
+        error_t err = parse_statement(&stmt, parser, NULL);
+        if (err.is_error) {
+            parser->local_table = NULL;
+            parser->shared_table = NULL;
+            return err;
+        }
+        curr->next = stmt;
+        curr = curr->next;
+    }
+
+    parser->local_table = NULL;
+    parser->shared_table = NULL;
+
+    if (!parser_match(parser, TOKEN_KW_END)) {
+        return ERROR_AT_LINE(parser->current.line_number, "EXPECTED 'END'");
+    }
+
+    fn->body = head_dummy.next;
+    fn->local_count = local_table.symbol_count;
+    return SUCCESS();
+}
+
+error_t parser_parse(ast_node_t** program, const char* src, size_t len, symbol_table_t* symbol_table,
+                     func_table_t* func_table) {
+    CHECK_ERR(prescan_functions(src, len, func_table));
+
     parser_ctx_t parser;
     parser.symbol_table = symbol_table;
+    parser.local_table = NULL;
+    parser.shared_table = NULL;
+    parser.func_table = func_table;
     lexer_init(&parser.lexer, src, len);
     parser.has_error = false;
 
@@ -925,18 +1171,36 @@ error_t parser_parse(ast_node_t** program, const char* src, size_t len, symbol_t
     ast_node_t* curr = &head_dummy;
 
     while (parser.current.type != TOKEN_EOF && !parser.has_error) {
+        while (parser.current.type == TOKEN_NEWLINE) {
+            parser_advance(&parser);
+        }
+        if (parser.current.type == TOKEN_EOF || parser.current.type == TOKEN_KW_FUNCTION) {
+            break;
+        }
         ast_node_t* statement;
         error_t err = parse_statement(&statement, &parser, NULL);
         if (err.is_error) {
             return err;
         }
-        // reached EOF
         if (statement == NULL) {
             break;
         }
         curr->next = statement;
         curr = statement;
         curr->next = NULL;
+    }
+
+    while (parser.current.type != TOKEN_EOF && !parser.has_error) {
+        while (parser.current.type == TOKEN_NEWLINE) {
+            parser_advance(&parser);
+        }
+        if (parser.current.type == TOKEN_EOF) {
+            break;
+        }
+        if (parser.current.type != TOKEN_KW_FUNCTION) {
+            return ERROR_AT_LINE(parser.current.line_number, "STATEMENTS NOT ALLOWED AFTER FUNCTION");
+        }
+        CHECK_ERR(parse_function_def(&parser));
     }
 
     // TODO: validate AST

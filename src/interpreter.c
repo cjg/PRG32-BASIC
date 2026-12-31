@@ -61,10 +61,14 @@ static const char* error_tag(interpreter_t* interpreter) {
     return "RUNTIME";
 }
 
-void interpreter_init(interpreter_t* interpreter) { symbol_table_init(&interpreter->symbol_table); }
+void interpreter_init(interpreter_t* interpreter) {
+    symbol_table_init(&interpreter->symbol_table);
+    interpreter->func_table = (func_table_t){0};
+}
 
 error_t interpreter_begin(interpreter_t* interpreter, const char* script, uint32_t script_length) {
-    error_t err = parser_parse(&interpreter->program, script, script_length, &interpreter->symbol_table);
+    error_t err = parser_parse(&interpreter->program, script, script_length, &interpreter->symbol_table,
+                               &interpreter->func_table);
     if (err.is_error) {
         return err;
     }

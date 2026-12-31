@@ -19,6 +19,7 @@
 //
 // @brief Parses a token stream into an AST root node linked list.
 //
-error_t parser_parse(ast_node_t** program, const char* src, size_t len, symbol_table_t* symbol_table);
+error_t parser_parse(ast_node_t** program, const char* src, size_t len, symbol_table_t* symbol_table,
+                     func_table_t* func_table);
 
 #endif  // PRG32_BASIC_PARSER_H

@@ -211,6 +211,11 @@ typedef struct {
     ast_node_t* body;
 } user_func_t;
 
+typedef struct {
+    user_func_t* items;
+    uint16_t count;
+} func_table_t;
+
 //
 //  Statement AST node structures
 //
