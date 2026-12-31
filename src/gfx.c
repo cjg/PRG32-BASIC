@@ -79,28 +79,28 @@ void gfx_init() {
     gfx_clear(COL_BG);
 }
 
-error_t gfx_clear_command_new(cls_stmt_t* params, symbol_entry_t* symbols) {
+error_t gfx_clear_command_new(cls_stmt_t* params, eval_ctx_t* ctx) {
     int32_t color = COL_BG;
     if (params->color != NULL) {
-        CHECK_ERR(eval_expression_to_int(&color, params->color, symbols));
+        CHECK_ERR(eval_expression_to_int_ctx(ctx, &color, params->color));
     }
     gfx_clear(color);
     return SUCCESS();
 }
 
-error_t gfx_text_command_new(text_stmt_t* params, symbol_entry_t* symbols) {
+error_t gfx_text_command_new(text_stmt_t* params, eval_ctx_t* ctx) {
     int32_t x, y, color, background;
     background = COL_BG;
 
-    CHECK_ERR(eval_expression_to_int(&x, &params->x, symbols));
-    CHECK_ERR(eval_expression_to_int(&y, &params->y, symbols));
-    CHECK_ERR(eval_expression_to_int(&color, &params->color, symbols));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &x, &params->x));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &y, &params->y));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &color, &params->color));
     if (params->with_background) {
-        CHECK_ERR(eval_expression_to_int(&background, &params->background, symbols));
+        CHECK_ERR(eval_expression_to_int_ctx(ctx, &background, &params->background));
     }
 
     runtime_val_t text;
-    CHECK_ERR(eval_expression(&params->text, &text, symbols));
+    CHECK_ERR(eval_expression_ctx(ctx, &params->text, &text));
     if (text.type != VAL_STR) {
         return ERROR_AT_LINE(params->text.line_number, "INVALID TYPE");
     }
@@ -113,14 +113,14 @@ error_t gfx_text_command_new(text_stmt_t* params, symbol_entry_t* symbols) {
     return SUCCESS();
 }
 
-error_t gfx_circle_command_new(circle_stmt_t* params, symbol_entry_t* symbols) {
+error_t gfx_circle_command_new(circle_stmt_t* params, eval_ctx_t* ctx) {
     int32_t x, y, radius, stroke, fill = 0;
-    CHECK_ERR(eval_expression_to_int(&x, &params->x, symbols));
-    CHECK_ERR(eval_expression_to_int(&y, &params->y, symbols));
-    CHECK_ERR(eval_expression_to_int(&radius, &params->radius, symbols));
-    CHECK_ERR(eval_expression_to_int(&stroke, &params->stroke, symbols));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &x, &params->x));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &y, &params->y));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &radius, &params->radius));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &stroke, &params->stroke));
     if (params->filled) {
-        CHECK_ERR(eval_expression_to_int(&fill, &params->fill, symbols));
+        CHECK_ERR(eval_expression_to_int_ctx(ctx, &fill, &params->fill));
     }
 
     handle_circle(x, y, radius, COLOR_FROM_PALETTE(stroke), params->filled, COLOR_FROM_PALETTE(fill));
@@ -128,28 +128,28 @@ error_t gfx_circle_command_new(circle_stmt_t* params, symbol_entry_t* symbols) {
     return SUCCESS();
 }
 
-error_t gfx_pset_command_new(pset_stmt_t* params, symbol_entry_t* symbols) {
+error_t gfx_pset_command_new(pset_stmt_t* params, eval_ctx_t* ctx) {
     int32_t x, y, color;
-    CHECK_ERR(eval_expression_to_int(&x, &params->x, symbols));
-    CHECK_ERR(eval_expression_to_int(&y, &params->y, symbols));
-    CHECK_ERR(eval_expression_to_int(&color, &params->color, symbols));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &x, &params->x));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &y, &params->y));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &color, &params->color));
 
     PSET(x, y, COLOR_FROM_PALETTE(color));
 
     return SUCCESS();
 }
 
-error_t gfx_tri_command_new(tri_stmt_t* params, symbol_entry_t* symbols) {
+error_t gfx_tri_command_new(tri_stmt_t* params, eval_ctx_t* ctx) {
     int32_t x1, y1, x2, y2, x3, y3, stroke, fill = 0;
-    CHECK_ERR(eval_expression_to_int(&x1, &params->x1, symbols));
-    CHECK_ERR(eval_expression_to_int(&y1, &params->y1, symbols));
-    CHECK_ERR(eval_expression_to_int(&x2, &params->x2, symbols));
-    CHECK_ERR(eval_expression_to_int(&y2, &params->y2, symbols));
-    CHECK_ERR(eval_expression_to_int(&x3, &params->x3, symbols));
-    CHECK_ERR(eval_expression_to_int(&y3, &params->y3, symbols));
-    CHECK_ERR(eval_expression_to_int(&stroke, &params->stroke, symbols));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &x1, &params->x1));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &y1, &params->y1));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &x2, &params->x2));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &y2, &params->y2));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &x3, &params->x3));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &y3, &params->y3));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &stroke, &params->stroke));
     if (params->filled) {
-        CHECK_ERR(eval_expression_to_int(&fill, &params->fill, symbols));
+        CHECK_ERR(eval_expression_to_int_ctx(ctx, &fill, &params->fill));
     }
 
     handle_tri(x1, y1, x2, y2, x3, y3, COLOR_FROM_PALETTE(stroke), params->filled, COLOR_FROM_PALETTE(fill));
@@ -157,15 +157,15 @@ error_t gfx_tri_command_new(tri_stmt_t* params, symbol_entry_t* symbols) {
     return SUCCESS();
 }
 
-error_t gfx_ellipse_command_new(ellipse_stmt_t* params, symbol_entry_t* symbols) {
+error_t gfx_ellipse_command_new(ellipse_stmt_t* params, eval_ctx_t* ctx) {
     int32_t cx, cy, rx, ry, stroke, fill = 0;
-    CHECK_ERR(eval_expression_to_int(&cx, &params->x, symbols));
-    CHECK_ERR(eval_expression_to_int(&cy, &params->y, symbols));
-    CHECK_ERR(eval_expression_to_int(&rx, &params->rx, symbols));
-    CHECK_ERR(eval_expression_to_int(&ry, &params->ry, symbols));
-    CHECK_ERR(eval_expression_to_int(&stroke, &params->stroke, symbols));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &cx, &params->x));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &cy, &params->y));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &rx, &params->rx));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &ry, &params->ry));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &stroke, &params->stroke));
     if (params->filled) {
-        CHECK_ERR(eval_expression_to_int(&fill, &params->fill, symbols));
+        CHECK_ERR(eval_expression_to_int_ctx(ctx, &fill, &params->fill));
     }
 
     handle_ellipse(cx, cy, rx, ry, COLOR_FROM_PALETTE(stroke), params->filled, COLOR_FROM_PALETTE(fill));
@@ -173,15 +173,15 @@ error_t gfx_ellipse_command_new(ellipse_stmt_t* params, symbol_entry_t* symbols)
     return SUCCESS();
 }
 
-error_t gfx_rect_command_new(rect_stmt_t* params, symbol_entry_t* symbols) {
+error_t gfx_rect_command_new(rect_stmt_t* params, eval_ctx_t* ctx) {
     int32_t x, y, w, h, stroke, fill = 0;
-    CHECK_ERR(eval_expression_to_int(&x, &params->x, symbols));
-    CHECK_ERR(eval_expression_to_int(&y, &params->y, symbols));
-    CHECK_ERR(eval_expression_to_int(&w, &params->width, symbols));
-    CHECK_ERR(eval_expression_to_int(&h, &params->height, symbols));
-    CHECK_ERR(eval_expression_to_int(&stroke, &params->stroke, symbols));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &x, &params->x));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &y, &params->y));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &w, &params->width));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &h, &params->height));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &stroke, &params->stroke));
     if (params->filled) {
-        CHECK_ERR(eval_expression_to_int(&fill, &params->fill, symbols));
+        CHECK_ERR(eval_expression_to_int_ctx(ctx, &fill, &params->fill));
     }
 
     handle_rect(x, y, w, h, COLOR_FROM_PALETTE(stroke), params->filled, COLOR_FROM_PALETTE(fill));
@@ -189,29 +189,29 @@ error_t gfx_rect_command_new(rect_stmt_t* params, symbol_entry_t* symbols) {
     return SUCCESS();
 }
 
-error_t gfx_line_command_new(line_stmt_t* params, symbol_entry_t* symbols) {
+error_t gfx_line_command_new(line_stmt_t* params, eval_ctx_t* ctx) {
     int32_t x1, y1, x2, y2, stroke;
-    CHECK_ERR(eval_expression_to_int(&x1, &params->x1, symbols));
-    CHECK_ERR(eval_expression_to_int(&y1, &params->y1, symbols));
-    CHECK_ERR(eval_expression_to_int(&x2, &params->x2, symbols));
-    CHECK_ERR(eval_expression_to_int(&y2, &params->y2, symbols));
-    CHECK_ERR(eval_expression_to_int(&stroke, &params->stroke, symbols));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &x1, &params->x1));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &y1, &params->y1));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &x2, &params->x2));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &y2, &params->y2));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &stroke, &params->stroke));
 
     line(x1, y1, x2, y2, COLOR_FROM_PALETTE(stroke));
 
     return SUCCESS();
 }
 
-error_t gfx_arc(arc_stmt_t* params, symbol_entry_t* symbols) {
+error_t gfx_arc(arc_stmt_t* params, eval_ctx_t* ctx) {
     int32_t cx, cy, radius, start, end, stroke, fill = 0;
-    CHECK_ERR(eval_expression_to_int(&cx, &params->cx, symbols));
-    CHECK_ERR(eval_expression_to_int(&cy, &params->cy, symbols));
-    CHECK_ERR(eval_expression_to_int(&radius, &params->radius, symbols));
-    CHECK_ERR(eval_expression_to_int(&start, &params->start, symbols));
-    CHECK_ERR(eval_expression_to_int(&end, &params->end, symbols));
-    CHECK_ERR(eval_expression_to_int(&stroke, &params->stroke, symbols));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &cx, &params->cx));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &cy, &params->cy));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &radius, &params->radius));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &start, &params->start));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &end, &params->end));
+    CHECK_ERR(eval_expression_to_int_ctx(ctx, &stroke, &params->stroke));
     if (params->filled) {
-        CHECK_ERR(eval_expression_to_int(&fill, &params->fill, symbols));
+        CHECK_ERR(eval_expression_to_int_ctx(ctx, &fill, &params->fill));
     }
     arc(cx, cy, radius, start, end, COLOR_FROM_PALETTE(stroke), COLOR_FROM_PALETTE(fill), params->filled);
     return SUCCESS();

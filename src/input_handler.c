@@ -49,7 +49,7 @@ void input_handler_set_history(input_handler_t* handler, const char* (*history_p
 }
 
 void input_handler_begin(input_handler_t* handler, expr_node_t* prompt_expr, uint8_t var_slot, uint16_t line_number,
-                         symbol_entry_t* symbols) {
+                         symbol_entry_t* symbols, runtime_val_t* locals) {
     handler->started = true;
     handler->finished = false;
     handler->length = 0;
@@ -60,6 +60,7 @@ void input_handler_begin(input_handler_t* handler, expr_node_t* prompt_expr, uin
     handler->var_slot = var_slot;
     handler->line_number = line_number;
     handler->symbols = symbols;
+    handler->locals = locals;
 
     handler->prompt_expr = prompt_expr;
     handler->prompt_evaluated = false;
@@ -83,7 +84,8 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
     // so if the prompt has not been evaluated yet, let's do that first
     if (!handler->prompt_evaluated) {
         runtime_val_t prompt_val;
-        error_t err = eval_expression(handler->prompt_expr, &prompt_val, handler->symbols);
+        eval_ctx_t ctx = {.symbols = handler->symbols, .locals = handler->locals, .stack = NULL, .base = 0};
+        error_t err = eval_expression_ctx(&ctx, handler->prompt_expr, &prompt_val);
         if (err.is_error) {
             return err;
         }
@@ -123,8 +125,14 @@ error_t input_handler_update(input_handler_t* handler, bool* out_handling_input)
             }
             memset(s, 0, handler->length + 1);
             memcpy(s, handler->buffer, handler->length);
-            handler->symbols[handler->var_slot].val.type = VAL_STR;
-            handler->symbols[handler->var_slot].val.data.str_val = s;
+            runtime_val_t* dst = VAR_IS_LOCAL(handler->var_slot)
+                                         ? &handler->locals[VAR_SLOT_INDEX(handler->var_slot)]
+                                         : &handler->symbols[VAR_SLOT_INDEX(handler->var_slot)].val;
+            if (dst->type == VAL_STR) {
+                arena_free(dst->data.str_val);
+            }
+            dst->type = VAL_STR;
+            dst->data.str_val = s;
             handler->finished = true;
             return SUCCESS();
         }

@@ -979,16 +979,10 @@ static error_t prescan_functions(const char* src, size_t len, func_table_t* func
 
     lexer_t lex;
     lexer_init(&lex, src, len);
-    int depth = 0;
     uint16_t count = 0;
     for (token_t tok = lexer_next(&lex); tok.type != TOKEN_EOF; tok = lexer_next(&lex)) {
-        if (tok.type == TOKEN_KW_FUNCTION && depth == 0) {
+        if (tok.type == TOKEN_KW_FUNCTION) {
             count++;
-        }
-        if (tok.type == TOKEN_KW_IF || tok.type == TOKEN_KW_WHILE || tok.type == TOKEN_KW_FUNCTION) {
-            depth++;
-        } else if ((tok.type == TOKEN_KW_END || tok.type == TOKEN_KW_WEND) && depth > 0) {
-            depth--;
         }
     }
     if (count == 0) {
@@ -1002,10 +996,8 @@ static error_t prescan_functions(const char* src, size_t len, func_table_t* func
     memset(func_table->items, 0, sizeof(user_func_t) * count);
 
     lexer_init(&lex, src, len);
-    depth = 0;
     for (token_t tok = lexer_next(&lex); tok.type != TOKEN_EOF; tok = lexer_next(&lex)) {
-        if (tok.type == TOKEN_KW_FUNCTION && depth == 0) {
-            depth++;
+        if (tok.type == TOKEN_KW_FUNCTION) {
             token_t ident = lexer_next(&lex);
             if (ident.type != TOKEN_IDENTIFIER) {
                 return ERROR_AT_LINE(ident.line_number, "EXPECTED FUNCTION NAME");
@@ -1053,12 +1045,6 @@ static error_t prescan_functions(const char* src, size_t len, func_table_t* func
             fn->arity = arity;
             fn->local_count = arity;
             fn->body = NULL;
-            continue;
-        }
-        if (tok.type == TOKEN_KW_IF || tok.type == TOKEN_KW_WHILE || tok.type == TOKEN_KW_FUNCTION) {
-            depth++;
-        } else if ((tok.type == TOKEN_KW_END || tok.type == TOKEN_KW_WEND) && depth > 0) {
-            depth--;
         }
     }
     return SUCCESS();

@@ -36,6 +36,10 @@ error_t eval_expression_step(eval_ctx_t* ctx, expr_node_t* expr, runtime_val_t* 
                              user_call_req_t* out_call);
 
 void eval_ctx_clear_to_base(eval_ctx_t* ctx);
+void eval_ctx_deliver_return(list_t* stack, runtime_val_t val);
+
+error_t eval_expression_ctx(eval_ctx_t* ctx, expr_node_t* expr, runtime_val_t* out_val);
+error_t eval_expression_to_int_ctx(eval_ctx_t* ctx, int32_t* out_val, expr_node_t* expr);
 
 //
 // @brief Evaluates an expression node with safety checks.

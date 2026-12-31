@@ -19,6 +19,7 @@
 
 #include "ast.h"
 #include "error.h"
+#include "expression.h"
 #include "symbol_table.h"
 
 typedef struct {
@@ -33,6 +34,7 @@ typedef struct {
     uint8_t var_slot;
     uint16_t line_number;
     symbol_entry_t* symbols;
+    runtime_val_t* locals;
 
     expr_node_t* prompt_expr;
     bool prompt_evaluated;
@@ -55,7 +57,7 @@ void input_handler_set_history(input_handler_t* handler, const char* (*history_p
                                const char* (*history_next)(void* ctx), void* history_ctx);
 
 void input_handler_begin(input_handler_t* handler, expr_node_t* prompt_expr, uint8_t var_slot, uint16_t line_number,
-                         symbol_entry_t* symbols);
+                         symbol_entry_t* symbols, runtime_val_t* locals);
 
 error_t input_handler_update(input_handler_t* handle, bool* out_handling_input);
 bool input_handler_draw(input_handler_t* handler);

@@ -112,7 +112,7 @@ static void reset(shell_t* shell) {
     basic_clear_keys();
     shell->history_index = shell->history_count;
     shell->prompt.data.str_val = arena_strdup("READY.\n");
-    input_handler_begin(&shell->input_handler, &shell->prompt, 0, 0, &shell->command);
+    input_handler_begin(&shell->input_handler, &shell->prompt, 0, 0, &shell->command, NULL);
     shell->err = SUCCESS();
 }
 

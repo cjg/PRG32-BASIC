@@ -47,6 +47,12 @@ void eval_ctx_clear_to_base(eval_ctx_t* ctx) {
     }
 }
 
+void eval_ctx_deliver_return(list_t* stack, runtime_val_t val) {
+    if (!stack || !stack->tail) return;
+    expr_frame_t* f = (expr_frame_t*)stack->tail->value;
+    f->vals[0] = val;
+}
+
 static runtime_val_t* resolve_runtime_val(eval_ctx_t* ctx, uint8_t var_slot) {
     uint8_t idx = VAR_SLOT_INDEX(var_slot);
     if (VAR_IS_LOCAL(var_slot)) {
@@ -515,19 +521,24 @@ error_t eval_expression_step(eval_ctx_t* ctx, expr_node_t* expr, runtime_val_t* 
     return SUCCESS();
 }
 
-error_t eval_expression(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+error_t eval_expression_ctx(eval_ctx_t* ctx, expr_node_t* expr, runtime_val_t* out_val) {
     list_t* stack = list_create();
     if (!stack) {
         return ERROR(expr, "OUT OF MEMORY");
     }
-    eval_ctx_t ctx = {.symbols = symbols, .locals = NULL, .stack = stack, .base = 0};
+    eval_ctx_t local_ctx = {.symbols = ctx->symbols, .locals = ctx->locals, .stack = stack, .base = 0};
     eval_status_t status = EVAL_DONE;
-    error_t err = eval_expression_step(&ctx, expr, out_val, &status, NULL);
+    error_t err = eval_expression_step(&local_ctx, expr, out_val, &status, NULL);
     list_destroy(stack, expr_frame_free);
     if (!err.is_error && status == EVAL_YIELD_CALL) {
         return ERROR(expr, "USER FUNCTION CALL NOT SUPPORTED HERE");
     }
     return err;
+}
+
+error_t eval_expression(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+    eval_ctx_t ctx = {.symbols = symbols, .locals = NULL, .stack = NULL, .base = 0};
+    return eval_expression_ctx(&ctx, expr, out_val);
 }
 
 static error_t val_to_int(int32_t* int_val, runtime_val_t* val, uint16_t line_number) {
@@ -544,9 +555,14 @@ static error_t val_to_int(int32_t* int_val, runtime_val_t* val, uint16_t line_nu
     return ERROR_AT_LINE(line_number, "EXPECTED NUMBER");
 }
 
-error_t eval_expression_to_int(int32_t* out_val, expr_node_t* expr, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+error_t eval_expression_to_int_ctx(eval_ctx_t* ctx, int32_t* out_val, expr_node_t* expr) {
     runtime_val_t val;
-    CHECK_ERR(eval_expression(expr, &val, symbols));
+    CHECK_ERR(eval_expression_ctx(ctx, expr, &val));
     CHECK_ERR(val_to_int(out_val, &val, expr->line_number));
     return SUCCESS();
+}
+
+error_t eval_expression_to_int(int32_t* out_val, expr_node_t* expr, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+    eval_ctx_t ctx = {.symbols = symbols, .locals = NULL, .stack = NULL, .base = 0};
+    return eval_expression_to_int_ctx(&ctx, out_val, expr);
 }

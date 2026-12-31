@@ -13,11 +13,20 @@
 #include "shell_command.h"
 #include "symbol_table.h"
 
+typedef struct {
+    ast_node_t* return_pc;
+    uint16_t expr_base;
+    runtime_val_t* locals;
+    uint8_t local_count;
+} call_frame_t;
+
 typedef struct interpreter {
     SHELL_COMMAND;
 
     symbol_table_t symbol_table;
     func_table_t func_table;
+    list_t* expr_stack;
+    list_t* call_stack;
     input_handler_t input_handler;
     ast_node_t* program;
     ast_node_t* program_counter;
