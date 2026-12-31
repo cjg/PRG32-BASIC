@@ -11,63 +11,51 @@
 #include <unistd.h>
 
 #include "arena.h"
-#include "basic_rt.h"
 #include "ast.h"
 #include "basic_rt.h"
 #include "builtin.h"
 #include "error.h"
 #include "lexer.h"
+#include "list.h"
 #include "mini_ctype.h"
 #include "symbol_table.h"
 #include "types.h"
 
-//
-// Evaluate a logical AND / OR expression with short-circuiting
-//
-static error_t eval_logical(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
-    runtime_val_t left;
-    CHECK_ERR(eval_expression(expr->data.binary.left, &left, symbols));
+typedef struct {
+    expr_node_t* node;
+    uint8_t state;
+    runtime_val_t vals[BASIC_MAX_CALL_ARGS];
+    expr_node_t* next_arg;
+    uint8_t argc;
+} expr_frame_t;
 
-    if (left.type != VAL_INT) {
-        return ERROR(expr, "LOGICAL OPERAND MUST BE AN INTEGER");
+static void expr_frame_free(void* ptr) {
+    expr_frame_t* f = (expr_frame_t*)ptr;
+    if (!f) return;
+    for (uint8_t i = 0; i < f->argc; i++) {
+        if (f->vals[i].type == VAL_STR) {
+            arena_free(f->vals[i].data.str_val);
+        }
     }
-
-    if (expr->data.binary.op == TOKEN_AND && left.data.int_val == 0) {
-        out_val->type = VAL_INT;
-        out_val->data.int_val = 0;
-        return SUCCESS();
-    }
-
-    if (expr->data.binary.op == TOKEN_OR && left.data.int_val != 0) {
-        out_val->type = VAL_INT;
-        out_val->data.int_val = 1;
-        return SUCCESS();
-    }
-
-    runtime_val_t right;
-    CHECK_ERR(eval_expression(expr->data.binary.right, &right, symbols));
-
-    if (right.type != VAL_INT) {
-        return ERROR(expr, "LOGICAL OPERAND MUST BE AN INTEGER");
-    }
-
-    out_val->type = VAL_INT;
-    out_val->data.int_val = (right.data.int_val != 0) ? 1 : 0;
-    return SUCCESS();
+    arena_free(f);
 }
 
-//
-// Evaluate a binary expression
-//
-static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
-    if (expr->data.binary.op == TOKEN_AND || expr->data.binary.op == TOKEN_OR) {
-        return eval_logical(expr, out_val, symbols);
+void eval_ctx_clear_to_base(eval_ctx_t* ctx) {
+    if (!ctx || !ctx->stack) return;
+    while (ctx->stack->count > ctx->base) {
+        expr_frame_free(list_pop_back(ctx->stack));
     }
+}
 
-    runtime_val_t left, right;
-    CHECK_ERR(eval_expression(expr->data.binary.left, &left, symbols));
+static runtime_val_t* resolve_runtime_val(eval_ctx_t* ctx, uint8_t var_slot) {
+    uint8_t idx = VAR_SLOT_INDEX(var_slot);
+    if (VAR_IS_LOCAL(var_slot)) {
+        return &ctx->locals[idx];
+    }
+    return &ctx->symbols[idx].val;
+}
 
-    CHECK_ERR(eval_expression(expr->data.binary.right, &right, symbols));
+static error_t apply_binary(expr_node_t* expr, runtime_val_t left, runtime_val_t right, runtime_val_t* out_val) {
 
     // string concatenation
     if (expr->data.binary.op == TOKEN_PLUS && left.type == VAL_STR && right.type == VAL_STR) {
@@ -220,37 +208,7 @@ static error_t eval_binary(expr_node_t* expr, runtime_val_t* out_val, symbol_ent
     return ERROR_UNEXPECTED(expr, "EXPRESSION");
 }
 
-static error_t eval_call(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t* symbols) {
-    builtin_spec_t spec;
-    if (!builtin_function_spec(&spec, expr->data.call.fn_id)) {
-        return ERROR(expr, "FUNCTION NOT FOUND");
-    }
-    if (expr->data.call.arg_count != spec.num_args) {
-        return ERROR(expr, "FUNCTION ARGUMENTS COUNT MISMATCH");
-    }
-    if (spec.num_args != expr->data.call.arg_count) {
-        return ERROR(expr, "ARG COUNT MISMATCH");
-    }
-    runtime_val_t args[BASIC_MAX_CALL_ARGS];
-    int argc = 0;
-    for (expr_node_t* arg = expr->data.call.args; arg != NULL; arg = arg->next) {
-        CHECK_ERR(eval_expression(arg, &args[argc++], symbols));
-    }
-    CHECK_ERR(spec.execute(out_val, args));
-
-    // free all the arguments evaluated strings
-    for (int i = 0; i < argc; i++) {
-        if (args[i].type == VAL_STR) {
-            arena_free(args[i].data.str_val);
-        }
-    }
-
-    return SUCCESS();
-}
-
-static error_t eval_unary(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t* symbols) {
-    runtime_val_t operand;
-    CHECK_ERR(eval_expression(expr->data.unary.expr, &operand, symbols));
+static error_t apply_unary(expr_node_t* expr, runtime_val_t operand, runtime_val_t* out_val) {
 
     switch (expr->data.unary.op) {
         case TOKEN_PLUS:
@@ -281,8 +239,7 @@ static error_t eval_unary(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
     }
 }
 
-static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t* symbols) {
-    (void)symbols;
+static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val) {
     out_val->type = VAL_STR;
     uint16_t k = basic_read_key();
 
@@ -311,90 +268,266 @@ static error_t eval_inkey(expr_node_t* expr, runtime_val_t* out_val, symbol_entr
     return SUCCESS();
 }
 
-static error_t eval_array_deref(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t* symbols) {
-    if (symbols[expr->data.deref.var_slot].val.type != VAL_ARRAY) {
-        return ERROR_AT_LINE(expr->line_number, "NOT AN ARRAY");
+static error_t push_expr_frame(eval_ctx_t* ctx, expr_node_t* node) {
+    expr_frame_t* f = arena_alloc(sizeof(expr_frame_t));
+    if (!f) {
+        return ERROR(node, "OUT OF MEMORY");
     }
-    runtime_val_t index;
-    error_t err = eval_expression(expr->data.deref.index, &index, symbols);
-    if (err.is_error) {
-        return err;
-    }
-    if (index.type != VAL_INT) {
-        return ERROR_AT_LINE(expr->line_number, "INVALID TYPE FOR INDEX");
-    }
-    if (index.data.int_val < 0 ||
-        (uint32_t)index.data.int_val >= symbols[expr->data.deref.var_slot].val.data.array_val.size) {
-        return ERROR_AT_LINE(expr->line_number, "INDEX OUT OF BOUND");
-    }
-    runtime_val_t* it = &(symbols[expr->data.deref.var_slot].val.data.array_val.items[index.data.int_val]);
-    if (it->type == VAL_STR) {
-        out_val->type = VAL_STR;
-        out_val->data.str_val = arena_strdup(it->data.str_val);
-        if (out_val->data.str_val == NULL) {
-            return ERROR(expr, "OUT OF MEMORY");
-        }
-    } else {
-        *out_val = *it;
+    f->node = node;
+    f->state = 0;
+    f->next_arg = NULL;
+    f->argc = 0;
+    if (!list_push_back(ctx->stack, f)) {
+        arena_free(f);
+        return ERROR(node, "OUT OF MEMORY");
     }
     return SUCCESS();
 }
 
-error_t eval_expression(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
-    switch (expr->type) {
-        case EXPR_INT_LITERAL:
-            out_val->type = VAL_INT;
-            out_val->data.int_val = expr->data.int_val;
-            return SUCCESS();
+error_t eval_expression_step(eval_ctx_t* ctx, expr_node_t* expr, runtime_val_t* out_val, eval_status_t* status,
+                             user_call_req_t* out_call) {
+    *status = EVAL_DONE;
+    if (ctx->stack->count == ctx->base) {
+        error_t err = push_expr_frame(ctx, expr);
+        if (err.is_error) return err;
+    }
 
-        case EXPR_REAL_LITERAL:
-            out_val->type = VAL_REAL;
-            out_val->data.real_val = expr->data.real_val;
-            return SUCCESS();
+    while (ctx->stack->count > ctx->base) {
+        expr_frame_t* f = (expr_frame_t*)ctx->stack->tail->value;
+        expr_node_t* e = f->node;
+        runtime_val_t result = {0};
+        error_t err = SUCCESS();
 
-        case EXPR_STR_LITERAL:
-            out_val->type = VAL_STR;
-            out_val->data.str_val = arena_strdup(expr->data.str_val);
-            if (out_val->data.str_val == NULL) {
-                return ERROR(expr, "OUT OF MEMORY");
-            }
-            return SUCCESS();
+        switch (e->type) {
+            case EXPR_INT_LITERAL:
+                result.type = VAL_INT;
+                result.data.int_val = e->data.int_val;
+                break;
 
-        case EXPR_VARIABLE: {
-            runtime_val_t val = symbols[expr->data.var_slot].val;
-            out_val->type = val.type;
-            if (val.type == VAL_STR) {
-                // always a copy
-                out_val->data.str_val = arena_strdup(val.data.str_val);
-                if (out_val->data.str_val == NULL) {
-                    return ERROR(expr, "OUT OF MEMORY");
+            case EXPR_REAL_LITERAL:
+                result.type = VAL_REAL;
+                result.data.real_val = e->data.real_val;
+                break;
+
+            case EXPR_STR_LITERAL:
+                result.type = VAL_STR;
+                result.data.str_val = arena_strdup(e->data.str_val);
+                if (result.data.str_val == NULL) {
+                    err = ERROR(e, "OUT OF MEMORY");
                 }
-                return SUCCESS();
+                break;
+
+            case EXPR_VARIABLE: {
+                runtime_val_t* slot_val = resolve_runtime_val(ctx, e->data.var_slot);
+                if (slot_val->type == VAL_STR) {
+                    result.type = VAL_STR;
+                    result.data.str_val = arena_strdup(slot_val->data.str_val);
+                    if (result.data.str_val == NULL) {
+                        err = ERROR(e, "OUT OF MEMORY");
+                    }
+                } else if (slot_val->type == VAL_ARRAY) {
+                    err = ERROR(e, "COPYING ARRAY");
+                } else {
+                    result = *slot_val;
+                }
+                break;
             }
-            if (val.type == VAL_ARRAY) {
-                return ERROR(expr, "COPYING ARRAY");
+
+            case EXPR_INKEY:
+                err = eval_inkey(e, &result);
+                break;
+
+            case EXPR_UNARY:
+                if (f->state == 0) {
+                    f->state = 1;
+                    err = push_expr_frame(ctx, e->data.unary.expr);
+                    if (err.is_error) goto fail;
+                    continue;
+                }
+                err = apply_unary(e, f->vals[0], &result);
+                if (f->vals[0].type == VAL_STR) {
+                    arena_free(f->vals[0].data.str_val);
+                }
+                f->argc = 0;
+                break;
+
+            case EXPR_BINARY:
+                if (f->state == 0) {
+                    f->state = 1;
+                    err = push_expr_frame(ctx, e->data.binary.left);
+                    if (err.is_error) goto fail;
+                    continue;
+                }
+                if (f->state == 1) {
+                    if (e->data.binary.op == TOKEN_AND || e->data.binary.op == TOKEN_OR) {
+                        if (f->vals[0].type != VAL_INT) {
+                            err = ERROR(e, "LOGICAL OPERAND MUST BE AN INTEGER");
+                            goto fail;
+                        }
+                        if ((e->data.binary.op == TOKEN_AND && f->vals[0].data.int_val == 0) ||
+                            (e->data.binary.op == TOKEN_OR && f->vals[0].data.int_val != 0)) {
+                            result.type = VAL_INT;
+                            result.data.int_val = (e->data.binary.op == TOKEN_OR) ? 1 : 0;
+                            f->argc = 0;
+                            break;
+                        }
+                    }
+                    f->state = 2;
+                    err = push_expr_frame(ctx, e->data.binary.right);
+                    if (err.is_error) goto fail;
+                    continue;
+                }
+                if (e->data.binary.op == TOKEN_AND || e->data.binary.op == TOKEN_OR) {
+                    if (f->vals[1].type != VAL_INT) {
+                        err = ERROR(e, "LOGICAL OPERAND MUST BE AN INTEGER");
+                        goto fail;
+                    }
+                    result.type = VAL_INT;
+                    result.data.int_val = (f->vals[1].data.int_val != 0) ? 1 : 0;
+                    f->argc = 0;
+                    break;
+                }
+                err = apply_binary(e, f->vals[0], f->vals[1], &result);
+                if (!err.is_error) {
+                    f->argc = 0;  // apply_binary already freed string operands
+                }
+                break;
+
+            case EXPR_ARRAY_DEREF: {
+                runtime_val_t* arr_val = resolve_runtime_val(ctx, e->data.deref.var_slot);
+                if (f->state == 0) {
+                    if (arr_val->type != VAL_ARRAY) {
+                        err = ERROR_AT_LINE(e->line_number, "NOT AN ARRAY");
+                        goto fail;
+                    }
+                    f->state = 1;
+                    err = push_expr_frame(ctx, e->data.deref.index);
+                    if (err.is_error) goto fail;
+                    continue;
+                }
+                runtime_val_t index = f->vals[0];
+                f->argc = 0;
+                if (index.type != VAL_INT) {
+                    err = ERROR_AT_LINE(e->line_number, "INVALID TYPE FOR INDEX");
+                    goto fail;
+                }
+                if (index.data.int_val < 0 || (uint32_t)index.data.int_val >= arr_val->data.array_val.size) {
+                    err = ERROR_AT_LINE(e->line_number, "INDEX OUT OF BOUND");
+                    goto fail;
+                }
+                runtime_val_t* it = &arr_val->data.array_val.items[index.data.int_val];
+                if (it->type == VAL_STR) {
+                    result.type = VAL_STR;
+                    result.data.str_val = arena_strdup(it->data.str_val);
+                    if (result.data.str_val == NULL) {
+                        err = ERROR(e, "OUT OF MEMORY");
+                    }
+                } else {
+                    result = *it;
+                }
+                break;
             }
-            *out_val = symbols[expr->data.var_slot].val;
+
+            case EXPR_CALL: {
+                builtin_spec_t spec;
+                if (f->state == 0) {
+                    if (!builtin_function_spec(&spec, e->data.call.fn_id)) {
+                        err = ERROR(e, "FUNCTION NOT FOUND");
+                        goto fail;
+                    }
+                    if (e->data.call.arg_count != spec.num_args) {
+                        err = ERROR(e, "ARG COUNT MISMATCH");
+                        goto fail;
+                    }
+                    f->state = 1;
+                    f->next_arg = e->data.call.args;
+                    f->argc = 0;
+                }
+                if (f->next_arg != NULL) {
+                    expr_node_t* arg = f->next_arg;
+                    f->next_arg = arg->next;
+                    err = push_expr_frame(ctx, arg);
+                    if (err.is_error) goto fail;
+                    continue;
+                }
+                builtin_function_spec(&spec, e->data.call.fn_id);
+                err = spec.execute(&result, f->vals);
+                for (uint8_t i = 0; i < f->argc; i++) {
+                    if (f->vals[i].type == VAL_STR) {
+                        arena_free(f->vals[i].data.str_val);
+                    }
+                }
+                f->argc = 0;
+                break;
+            }
+
+            case EXPR_USER_CALL:
+                if (f->state == 0) {
+                    f->state = 1;
+                    f->next_arg = e->data.call.args;
+                    f->argc = 0;
+                }
+                if (f->state == 1) {
+                    if (f->next_arg != NULL) {
+                        expr_node_t* arg = f->next_arg;
+                        f->next_arg = arg->next;
+                        err = push_expr_frame(ctx, arg);
+                        if (err.is_error) goto fail;
+                        continue;
+                    }
+                    f->state = 2;
+                    if (out_call) {
+                        out_call->fn_id = e->data.call.fn_id;
+                        out_call->argc = f->argc;
+                        memcpy(out_call->args, f->vals, sizeof(runtime_val_t) * f->argc);
+                    }
+                    f->argc = 0;  // string ownership moves to callee frame
+                    *status = EVAL_YIELD_CALL;
+                    return SUCCESS();
+                }
+                result = f->vals[0];
+                f->vals[0].type = VAL_INT;
+                f->argc = 0;
+                break;
+
+            default:
+                err = (error_t){true, e->line_number, NULL, "UNEXPECTED EXPRESSION"};
+                break;
+        }
+
+        if (err.is_error) {
+        fail:
+            eval_ctx_clear_to_base(ctx);
+            return err;
+        }
+
+        arena_free(list_pop_back(ctx->stack));
+        if (ctx->stack->count == ctx->base) {
+            *out_val = result;
+            *status = EVAL_DONE;
             return SUCCESS();
         }
-        case EXPR_UNARY:
-            return eval_unary(expr, out_val, symbols);
 
-        case EXPR_BINARY:
-            return eval_binary(expr, out_val, symbols);
-
-        case EXPR_CALL:
-            return eval_call(expr, out_val, symbols);
-
-        case EXPR_INKEY:
-            return eval_inkey(expr, out_val, symbols);
-
-        case EXPR_ARRAY_DEREF:
-            return eval_array_deref(expr, out_val, symbols);
-
-        default:
-            return (error_t){true, expr->line_number, NULL, "UNEXPECTED EXPRESSION"};
+        expr_frame_t* parent = (expr_frame_t*)ctx->stack->tail->value;
+        parent->vals[parent->argc++] = result;
     }
+
+    return SUCCESS();
+}
+
+error_t eval_expression(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t symbols[BASIC_MAX_VARS]) {
+    list_t* stack = list_create();
+    if (!stack) {
+        return ERROR(expr, "OUT OF MEMORY");
+    }
+    eval_ctx_t ctx = {.symbols = symbols, .locals = NULL, .stack = stack, .base = 0};
+    eval_status_t status = EVAL_DONE;
+    error_t err = eval_expression_step(&ctx, expr, out_val, &status, NULL);
+    list_destroy(stack, expr_frame_free);
+    if (!err.is_error && status == EVAL_YIELD_CALL) {
+        return ERROR(expr, "USER FUNCTION CALL NOT SUPPORTED HERE");
+    }
+    return err;
 }
 
 static error_t val_to_int(int32_t* int_val, runtime_val_t* val, uint16_t line_number) {

@@ -6,11 +6,39 @@
 #define PRG32_BASIC_EXPRESSION_H
 
 #include "ast.h"
+#include "basic_rt.h"
 #include "error.h"
+#include "list.h"
 #include "symbol_table.h"
 
+typedef enum {
+    EVAL_DONE = 0,
+    EVAL_YIELD_CALL,
+} eval_status_t;
+
+typedef struct {
+    int fn_id;
+    uint8_t argc;
+    runtime_val_t args[BASIC_MAX_CALL_ARGS];
+} user_call_req_t;
+
+typedef struct {
+    symbol_entry_t* symbols;
+    runtime_val_t* locals;
+    list_t* stack;
+    uint16_t base;
+} eval_ctx_t;
+
 //
-// @brief Evaluates an expression node recursively with safety checks.
+// @brief Evaluates an expression iteratively, yielding on user FUNCTION calls.
+//
+error_t eval_expression_step(eval_ctx_t* ctx, expr_node_t* expr, runtime_val_t* out_val, eval_status_t* status,
+                             user_call_req_t* out_call);
+
+void eval_ctx_clear_to_base(eval_ctx_t* ctx);
+
+//
+// @brief Evaluates an expression node with safety checks.
 //
 error_t eval_expression(expr_node_t* expr, runtime_val_t* out_val, symbol_entry_t symbols[BASIC_MAX_VARS]);
 
