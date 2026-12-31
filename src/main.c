@@ -4,11 +4,10 @@
 #include <string.h>
 #include <time.h>
 
-#include "arena.h"
 #include "basic_rt.h"
+#include "console.h"
 #include "interpreter.h"
 #include "libprg32.h"
-#include "shell.h"
 
 #define KGFLAGS_IMPLEMENTATION
 #include "kgflags.h"
@@ -31,6 +30,7 @@ int main(int argc, char** argv) {
     srand(time(NULL));
     libprg32_init(headless);
     basic_init();
+    console_set_stdout(headless);
 
     if (non_flag_count == 0) {
         for (;;) {
@@ -56,7 +56,6 @@ int main(int argc, char** argv) {
     memset(script, 0, file_size + 1);
     fread(script, 1, file_size, f);
     fclose(f);
-    printf("SCRIPT:\n%s\n", script);
     interpreter_t* interpreter;
     error_t err = interpreter_new(&interpreter);
     if (err.is_error) {
@@ -69,7 +68,6 @@ int main(int argc, char** argv) {
                 err.extended);
         exit(1);
     }
-    printf("PARSED\n");
     for (;;) {
         error_t err = interpreter_update(interpreter);
         if (err.is_error) {
@@ -78,7 +76,6 @@ int main(int argc, char** argv) {
             exit(1);
         }
         if (interpreter->is_done(interpreter)) {
-            printf("DONE\n");
             break;
         }
         err = interpreter_draw(interpreter);

@@ -19,5 +19,6 @@ void console_get_cursor(int* x, int* y);
 void console_set_cursor(int x, int y);
 void console_scroll_lines(int lines);
 void console_put_cell(int x, int y, char c, bool is_cursor);
+void console_set_stdout(bool enabled);
 
 #endif  // PRG32_BASIC_CONSOLE_H

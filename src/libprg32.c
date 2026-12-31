@@ -166,6 +166,9 @@ uint32_t prg32_ticks_ms() {
 }
 
 uint16_t prg32_read_key() {
+    if (key_queue == NULL) {
+        return 0;
+    }
     uint16_t* k;
     if (!rpa_queue_trypop(key_queue, (void**)&k)) {
         return 0;

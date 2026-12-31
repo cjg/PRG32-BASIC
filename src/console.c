@@ -6,6 +6,7 @@
 
 #include <prg32.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "constants.h"
@@ -15,6 +16,9 @@
 static char g_text[PRG32_TEXT_ROWS][PRG32_TEXT_COLS];
 static int g_cx = 0;
 static int g_cy = 0;
+static bool g_stdout_mirror = false;
+
+void console_set_stdout(bool enabled) { g_stdout_mirror = enabled; }
 
 static void console_redraw_char_styled(int x, int y, uint16_t fg, uint16_t bg) {
     if ((unsigned)x >= PRG32_TEXT_COLS || (unsigned)y >= PRG32_TEXT_ROWS) {
@@ -108,6 +112,7 @@ void console_putc(int ch) {
         return;
     }
     if (ch == '\n') {
+        if (g_stdout_mirror) putchar('\n');
         g_cx = 0;
         g_cy++;
         if (g_cy >= PRG32_TEXT_ROWS) console_scroll();
@@ -127,6 +132,7 @@ void console_putc(int ch) {
         return;
     }
     if (ch < 32 || ch > 126) ch = '?';
+    if (g_stdout_mirror) putchar(ch);
     g_text[g_cy][g_cx] = (char)ch;
     console_redraw_char(g_cx, g_cy);
     g_cx++;
