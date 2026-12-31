@@ -25,3 +25,6 @@ upload-cartridge: (build "device")
 ensure-prg32-env:
     @echo "IDF_HOME: {{ env("IDF_PYTHON_ENV_PATH") }}"
     @echo "PRG32_HOME: {{ env("PRG32_HOME") }}"
+
+test: (build "host")
+    bats tests/fixtures.bats

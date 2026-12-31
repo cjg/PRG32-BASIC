@@ -1,0 +1,5 @@
+FUNCTION Foo()
+    RETURN 1
+END
+
+PRINT Foo()
