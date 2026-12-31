@@ -1,5 +1,5 @@
 FUNCTION Foo()
     RETURN 1
-END
+END FUNCTION
 
 PRINT Foo()

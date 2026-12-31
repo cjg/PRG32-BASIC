@@ -980,10 +980,12 @@ static error_t prescan_functions(const char* src, size_t len, func_table_t* func
     lexer_t lex;
     lexer_init(&lex, src, len);
     uint16_t count = 0;
+    token_type_t prev_type = TOKEN_EOF;
     for (token_t tok = lexer_next(&lex); tok.type != TOKEN_EOF; tok = lexer_next(&lex)) {
-        if (tok.type == TOKEN_KW_FUNCTION) {
+        if (tok.type == TOKEN_KW_FUNCTION && prev_type != TOKEN_KW_END) {
             count++;
         }
+        prev_type = tok.type;
     }
     if (count == 0) {
         return SUCCESS();
@@ -996,8 +998,9 @@ static error_t prescan_functions(const char* src, size_t len, func_table_t* func
     memset(func_table->items, 0, sizeof(user_func_t) * count);
 
     lexer_init(&lex, src, len);
+    prev_type = TOKEN_EOF;
     for (token_t tok = lexer_next(&lex); tok.type != TOKEN_EOF; tok = lexer_next(&lex)) {
-        if (tok.type == TOKEN_KW_FUNCTION) {
+        if (tok.type == TOKEN_KW_FUNCTION && prev_type != TOKEN_KW_END) {
             token_t ident = lexer_next(&lex);
             if (ident.type != TOKEN_IDENTIFIER) {
                 return ERROR_AT_LINE(ident.line_number, "EXPECTED FUNCTION NAME");
@@ -1045,7 +1048,10 @@ static error_t prescan_functions(const char* src, size_t len, func_table_t* func
             fn->arity = arity;
             fn->local_count = arity;
             fn->body = NULL;
+            prev_type = TOKEN_RPAREN;
+            continue;
         }
+        prev_type = tok.type;
     }
     return SUCCESS();
 }
@@ -1128,8 +1134,8 @@ static error_t parse_function_def(parser_ctx_t* parser) {
     parser->local_table = NULL;
     parser->shared_table = NULL;
 
-    if (!parser_match(parser, TOKEN_KW_END)) {
-        return ERROR_AT_LINE(parser->current.line_number, "EXPECTED 'END'");
+    if (!parser_match(parser, TOKEN_KW_END) || !parser_match(parser, TOKEN_KW_FUNCTION)) {
+        return ERROR_AT_LINE(parser->current.line_number, "EXPECTED 'END FUNCTION'");
     }
 
     fn->body = head_dummy.next;

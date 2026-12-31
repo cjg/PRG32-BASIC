@@ -10,7 +10,7 @@ FUNCTION AddPoints(pts)
     SHARED score
     bonus = pts * 2
     score = score + bonus
-END
+END FUNCTION
 
 FUNCTION Clamp(v, lo, hi)
     IF v < lo THEN
@@ -20,11 +20,11 @@ FUNCTION Clamp(v, lo, hi)
         RETURN hi
     END IF
     RETURN v
-END
+END FUNCTION
 
 FUNCTION Fact(n)
     IF n <= 1 THEN
         RETURN 1
     END IF
     RETURN n * Fact(n - 1)
-END
+END FUNCTION

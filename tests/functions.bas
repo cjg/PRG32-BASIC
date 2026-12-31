@@ -20,7 +20,7 @@ FUNCTION AddPoints(pts)
     i = 1
     bonus = pts * 2
     score = score + bonus
-END
+END FUNCTION
 
 FUNCTION Clamp(v, lo, hi)
     IF v < lo THEN
@@ -30,37 +30,37 @@ FUNCTION Clamp(v, lo, hi)
         RETURN hi
     END IF
     RETURN v
-END
+END FUNCTION
 
 FUNCTION Add(a, b)
     RETURN a + b
-END
+END FUNCTION
 
 FUNCTION Fact(n)
     IF n <= 1 THEN
         RETURN 1
     END IF
     RETURN n * Fact(n - 1)
-END
+END FUNCTION
 
 FUNCTION IsEven(n)
     IF n = 0 THEN
         RETURN 1
     END IF
     RETURN IsOdd(n - 1)
-END
+END FUNCTION
 
 FUNCTION IsOdd(n)
     IF n = 0 THEN
         RETURN 0
     END IF
     RETURN IsEven(n - 1)
-END
+END FUNCTION
 
 FUNCTION Greet(name)
     RETURN "HELLO " + name
-END
+END FUNCTION
 
 FUNCTION BareReturn()
     x = 123
-END
+END FUNCTION
