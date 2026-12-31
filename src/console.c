@@ -112,7 +112,13 @@ void console_putc(int ch) {
         return;
     }
     if (ch == '\n') {
-        if (g_stdout_mirror) putchar('\n');
+        if (g_stdout_mirror) {
+#ifdef PRG32_TARGET_P4
+            prg32_console_putc('\n');
+#else
+            putchar('\n');
+#endif
+        }
         g_cx = 0;
         g_cy++;
         if (g_cy >= PRG32_TEXT_ROWS) console_scroll();
@@ -132,7 +138,13 @@ void console_putc(int ch) {
         return;
     }
     if (ch < 32 || ch > 126) ch = '?';
-    if (g_stdout_mirror) putchar(ch);
+    if (g_stdout_mirror) {
+#ifdef PRG32_TARGET_P4
+        prg32_console_putc(ch);
+#else
+        putchar(ch);
+#endif
+    }
     g_text[g_cy][g_cx] = (char)ch;
     console_redraw_char(g_cx, g_cy);
     g_cx++;

@@ -1067,17 +1067,22 @@ static error_t parse_function_def(parser_ctx_t* parser) {
     parser_advance(parser);  // ident
     parser_advance(parser);  // '('
 
-    symbol_table_t local_table;
-    symbol_table_t shared_table;
-    symbol_table_init(&local_table);
-    symbol_table_init(&shared_table);
+    symbol_table_t* local_table = arena_alloc(sizeof(symbol_table_t));
+    symbol_table_t* shared_table = arena_alloc(sizeof(symbol_table_t));
+    if (!local_table || !shared_table) {
+        arena_free(local_table);
+        arena_free(shared_table);
+        return ERROR_AT_LINE(ident.line_number, "OUT OF MEMORY");
+    }
+    symbol_table_init(local_table);
+    symbol_table_init(shared_table);
 
+    error_t err = SUCCESS();
     if (parser->current.type != TOKEN_RPAREN) {
         do {
             uint8_t slot;
-            CHECK_ERR_WITH(
-                    symbol_table_get_or_create(&slot, &local_table, parser->current.start, parser->current.length),
-                    &parser->current);
+            err = symbol_table_get_or_create(&slot, local_table, parser->current.start, parser->current.length);
+            if (err.is_error) goto cleanup;
             parser_advance(parser);
         } while (parser_match(parser, TOKEN_COMMA));
     }
@@ -1091,15 +1096,16 @@ static error_t parse_function_def(parser_ctx_t* parser) {
         parser_advance(parser);
         do {
             if (parser->current.type != TOKEN_IDENTIFIER) {
-                return ERROR_AT_LINE(parser->current.line_number, "EXPECTED IDENTIFIER");
+                err = ERROR_AT_LINE(parser->current.line_number, "EXPECTED IDENTIFIER");
+                goto cleanup;
             }
-            if (symbol_exists(&local_table, parser->current.start, parser->current.length)) {
-                return ERROR_AT_LINE(parser->current.line_number, "SHARED CONFLICTS WITH PARAMETER");
+            if (symbol_exists(local_table, parser->current.start, parser->current.length)) {
+                err = ERROR_AT_LINE(parser->current.line_number, "SHARED CONFLICTS WITH PARAMETER");
+                goto cleanup;
             }
             uint8_t dummy;
-            CHECK_ERR_WITH(
-                    symbol_table_get_or_create(&dummy, &shared_table, parser->current.start, parser->current.length),
-                    &parser->current);
+            err = symbol_table_get_or_create(&dummy, shared_table, parser->current.start, parser->current.length);
+            if (err.is_error) goto cleanup;
             parser_advance(parser);
         } while (parser_match(parser, TOKEN_COMMA));
 
@@ -1108,8 +1114,8 @@ static error_t parse_function_def(parser_ctx_t* parser) {
         }
     }
 
-    parser->local_table = &local_table;
-    parser->shared_table = &shared_table;
+    parser->local_table = local_table;
+    parser->shared_table = shared_table;
 
     ast_node_t head_dummy = {0};
     ast_node_t* curr = &head_dummy;
@@ -1121,26 +1127,26 @@ static error_t parse_function_def(parser_ctx_t* parser) {
             break;
         }
         ast_node_t* stmt;
-        error_t err = parse_statement(&stmt, parser, NULL);
-        if (err.is_error) {
-            parser->local_table = NULL;
-            parser->shared_table = NULL;
-            return err;
-        }
+        err = parse_statement(&stmt, parser, NULL);
+        if (err.is_error) goto cleanup;
         curr->next = stmt;
         curr = curr->next;
     }
 
-    parser->local_table = NULL;
-    parser->shared_table = NULL;
-
     if (!parser_match(parser, TOKEN_KW_END) || !parser_match(parser, TOKEN_KW_FUNCTION)) {
-        return ERROR_AT_LINE(parser->current.line_number, "EXPECTED 'END FUNCTION'");
+        err = ERROR_AT_LINE(parser->current.line_number, "EXPECTED 'END FUNCTION'");
+        goto cleanup;
     }
 
     fn->body = head_dummy.next;
-    fn->local_count = local_table.symbol_count;
-    return SUCCESS();
+    fn->local_count = local_table->symbol_count;
+
+cleanup:
+    parser->local_table = NULL;
+    parser->shared_table = NULL;
+    arena_free(local_table);
+    arena_free(shared_table);
+    return err;
 }
 
 error_t parser_parse(ast_node_t** program, const char* src, size_t len, symbol_table_t* symbol_table,
