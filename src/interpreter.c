@@ -7,13 +7,13 @@
 #include <prg32.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include <string.h>
 #include <unistd.h>
 
 #include "arena.h"
 #include "ast.h"
 #include "basic_rt.h"
 #include "console.h"
+#include "constants.h"
 #include "error.h"
 #include "expression.h"
 #include "gfx.h"
@@ -349,6 +349,43 @@ error_t interpreter_update(interpreter_t* interpreter) {
                 pop_call_frame(interpreter, ret_val);
                 continue;
             }
+            case NODE_PLAY: {
+                play_stmt_t* stmt = (play_stmt_t*)interpreter->program_counter->data;
+                uint8_t channel = 0;
+                uint8_t instrument = 0;
+                uint8_t note;
+                uint8_t volume = 100;
+                uint32_t duration = 200;
+                // PLAY note [, duration_ms [, volume [, instrument [, channel]]]]
+
+                int32_t arg;
+                CHECK_ERR(eval_expression_to_int(&arg, &stmt->note, interpreter->symbol_table.symbols));
+                note = (uint8_t)arg;
+
+                if (stmt->with_channel) {
+                    CHECK_ERR(eval_expression_to_int(&arg, &stmt->channel, interpreter->symbol_table.symbols));
+                    channel = (uint8_t)arg;
+                }
+
+                if (stmt->with_duration) {
+                    CHECK_ERR(eval_expression_to_int(&arg, &stmt->duration, interpreter->symbol_table.symbols));
+                    if (arg < 0) {
+                        arg = 0;
+                    }
+                    duration = (uint32_t)arg;
+                }
+
+                if (stmt->with_instrument) {
+                    CHECK_ERR(eval_expression_to_int(&arg, &stmt->instrument, interpreter->symbol_table.symbols));
+                    instrument = (uint8_t)arg;
+                }
+
+                if (stmt->with_volume) {
+                    CHECK_ERR(eval_expression_to_int(&arg, &stmt->volume, interpreter->symbol_table.symbols));
+                    channel = (uint8_t)arg;
+                }
+                prg32_audio_note(channel, instrument, note, volume, duration);
+            } break;
             default:
                 return ERROR_AT_LINE(interpreter->program_counter->line_number, "UNKNOWN STATEMENT");
         }

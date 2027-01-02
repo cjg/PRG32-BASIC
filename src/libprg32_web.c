@@ -551,3 +551,68 @@ int prg32_sd_list(uint32_t index, char* name, uint32_t capacity) {
     if (!name || capacity == 0) return PRG32_SD_ERR_INVALID;
     return js_fs_list(index, name, capacity);
 }
+
+EM_JS(void, prg32_audio_note, (uint8_t channel, uint8_t instrument, uint8_t note, uint8_t volume, uint32_t duration_ms),
+      {
+          if (!window._prg32Audio) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return;
+
+              const ctx = new AudioCtx();
+
+              /* Pre-generate a reusable 0.5s white noise buffer */
+              const len = Math.floor(ctx.sampleRate * 0.5);
+              const noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+              const data = noiseBuf.getChannelData(0);
+              for (let i = 0; i < len; i++) {
+                  data[i] = Math.random() * 2.0 - 1.0;
+              }
+
+              window._prg32Audio = {ctx, noiseBuf, channels : []};
+          }
+
+          const audio = window._prg32Audio;
+          const ctx = audio.ctx;
+
+          if (ctx.state === 'suspended') {
+              ctx.resume();
+          }
+
+          /* Cut off any previous note on this channel */
+          const prev = audio.channels[channel];
+          if (prev) {
+              try { prev.osc.stop(); }
+              catch(_) {}
+              prev.gain.disconnect();
+              audio.channels[channel] = null;
+          }
+
+          if (volume === 0 || duration_ms === 0) return;
+
+          const now = ctx.currentTime;
+          const end = now + duration_ms / 1000.0;
+          const amp = (volume / 255.0) * 0.25;
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(amp, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, end);
+          gain.connect(ctx.destination);
+
+          let osc;
+          if ((instrument & 3) === 3) {
+              osc = ctx.createBufferSource();
+              osc.buffer = audio.noiseBuf;
+              osc.loop = true;
+          } else {
+              osc = ctx.createOscillator();
+              const waves = [ 'square', 'triangle', 'sawtooth' ];
+              osc.type = waves[instrument & 3];
+              osc.frequency.setValueAtTime(440.0 * Math.pow(2.0, (note - 69) / 12.0), now);
+          }
+
+          osc.connect(gain);
+          osc.start(now);
+          osc.stop(end);
+
+          audio.channels[channel] = {osc, gain};
+      });

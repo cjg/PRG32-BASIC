@@ -44,6 +44,7 @@ typedef enum {
     TOKEN_KW_FUNCTION,
     TOKEN_KW_RETURN,
     TOKEN_KW_SHARED,
+    TOKEN_KW_PLAY,
 
     /* Operators & Delimiters */
     TOKEN_ASSIGN,   /* = */

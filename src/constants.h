@@ -34,7 +34,8 @@
     X(KW_MOD, "MOD", 113)          \
     X(KW_TEXT, "TEXT", 117)        \
     X(KW_INKEY, "INKEY", 122)      \
-    X(KW_CIRCLE, "CIRCLE", 128)
+    X(KW_CIRCLE, "CIRCLE", 128)    \
+    X(KW_PLAY, "PLAY", 135)
 
 enum {
 #define KW_ENUM_ID(id, str, offset) id,

@@ -33,7 +33,8 @@ typedef enum {
     NODE_RECT,
     NODE_LINE,
     NODE_ARC,
-    NODE_RETURN
+    NODE_RETURN,
+    NODE_PLAY
 } statement_type_t;
 
 //
@@ -203,6 +204,18 @@ typedef struct {
     expr_node_t expr;
     bool has_expr;
 } return_stmt_t;
+
+typedef struct {
+    expr_node_t note;
+    expr_node_t duration;
+    expr_node_t volume;
+    expr_node_t instrument;
+    expr_node_t channel;
+    bool with_duration;
+    bool with_volume;
+    bool with_instrument;
+    bool with_channel;
+} play_stmt_t;
 
 typedef struct {
     char* name;

@@ -5,6 +5,7 @@
 #include "parser.h"
 
 #include <assert.h>
+#include <emscripten/em_js.h>
 #include <prg32.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -968,6 +969,47 @@ parse_statement_next:
         return SUCCESS();
     }
 
+    // PLAY note [, duration_ms [, volume [, instrument [, channel]]]]
+    if (parser->current.type == TOKEN_KW_PLAY) {
+        parser_advance(parser);
+
+        play_stmt_t *stmt;
+        CHECK_ERR(alloc_ast_node_data((void**)&stmt, *node, NODE_PLAY, sizeof(play_stmt_t)));
+
+        stmt->with_duration = false;
+        stmt->with_volume = false;
+        stmt->with_instrument = false;
+        stmt->with_channel = false;
+
+        CHECK_ERR(parse_expression(parser, &stmt->note));
+
+        if (parser->current.type == TOKEN_COMMA) {
+            stmt->with_duration = true;
+            parser_advance(parser);
+            CHECK_ERR(parse_expression(parser, &stmt->duration));
+        }
+
+        if (parser->current.type == TOKEN_COMMA) {
+            stmt->with_volume = true;
+            parser_advance(parser);
+            CHECK_ERR(parse_expression(parser, &stmt->volume));
+        }
+
+        if (parser->current.type == TOKEN_COMMA) {
+            stmt->with_instrument = true;
+            parser_advance(parser);
+            CHECK_ERR(parse_expression(parser, &stmt->instrument));
+        }
+
+        if (parser->current.type == TOKEN_COMMA) {
+            stmt->with_channel = true;
+            parser_advance(parser);
+            CHECK_ERR(parse_expression(parser, &stmt->channel));
+        }
+
+        return SUCCESS();
+    }
+    
     prg32_debug("Unexpected token, type: %d", parser->current.type);
 
     return ERROR_AT_LINE(parser->current.line_number, "UNEXPECTED TOKEN");
